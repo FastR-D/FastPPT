@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import { existsSync } from 'node:fs'
 
-const systemChrome = '/usr/bin/google-chrome'
+const systemChrome = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ?? '/usr/bin/google-chrome'
 
 export default defineConfig({
   testDir: './specs',
@@ -20,14 +20,14 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'tsx fixtures/server.ts',
+      command: 'bun --no-env-file fixtures/server.ts',
       url: 'http://127.0.0.1:4317/health',
       reuseExistingServer: false,
       timeout: 30_000,
     },
     {
       command:
-        'pnpm --dir ../../apps/web exec vite --host 127.0.0.1 --port 4328',
+        'pnpm --dir ../../apps/web exec vite --config ../../tests/e2e/fixtures/vite.config.ts --host 127.0.0.1 --port 4328',
       url: 'http://127.0.0.1:4328',
       reuseExistingServer: false,
       timeout: 30_000,

@@ -389,12 +389,11 @@ describe('CLI core service integration', () => {
           item.skillId === 'fastppt-ppt-generate',
       ),
     ).toHaveLength(4)
-    expect(
-      installed.statuses.every(
-        (item) =>
-          item.state === (item.kind === 'theme' ? 'on-demand' : 'installed'),
-      ),
-    ).toBe(true)
+    for (const item of installed.statuses) {
+      expect(item, item.skillId).toMatchObject({
+        state: item.kind === 'theme' ? 'on-demand' : 'installed',
+      })
+    }
     expect(
       await readFile(
         join(workspaceRoot, '.agents/skills/fastppt/references/cli.md'),

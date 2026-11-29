@@ -2,9 +2,10 @@ import '@unocss/reset/tailwind.css'
 import 'virtual:uno.css'
 import '@fastrd/ui-foundation/tokens.css'
 import '@fastrd/ui-foundation/controls.css'
-import '@fastppt/components/styles.css'
+import './styles/app.css'
 import './fastui.css'
-import { fastpptIconUrl, initializeColorMode } from '@fastppt/components'
+import { fastpptIconUrl } from './components/ui/index.js'
+import './color-mode.js'
 
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
@@ -12,7 +13,6 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { router } from './router.js'
 
-initializeColorMode()
 const favicon = document.createElement('link')
 favicon.rel = 'icon'
 favicon.type = 'image/svg+xml'

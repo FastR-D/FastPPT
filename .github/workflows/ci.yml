@@ -37,8 +37,10 @@ jobs:
         with:
           bun-version: '1.4.0'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @fastppt/render-engine typecheck
-      - run: bun --no-env-file test packages/database/tests
+      - run: pnpm --filter @fastppt/fonts verify-fonts
+      - run: pnpm typecheck --concurrency=2
+      - run: pnpm lint --concurrency=2
+      - run: pnpm test:unit
       - run: pnpm --filter @fastppt/web build && pnpm --filter @fastppt/render-worker build && pnpm build:server
       - run: go test ./...
       - name: Require an immutable FastDeploy revision for a release
