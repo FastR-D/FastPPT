@@ -417,7 +417,7 @@ func (a *App) control(w http.ResponseWriter, r *http.Request, u User, p Project,
 		respond(w, 200, object{"cancelled": true})
 		return true
 	case "messages":
-		a.startHarnessTurn(w, r, p, kind, id, meta)
+		a.startHarnessTurn(w, r, u, p, kind, id, meta)
 		return true
 	}
 	problem(w, 405, "method not allowed")
@@ -537,6 +537,10 @@ func (a *App) workspace(w http.ResponseWriter, r *http.Request, u User, p Projec
 			if err = writeProjectFile(root, name, []byte(in.Content)); err != nil {
 				problem(w, 503, "文件写入失败")
 				return
+			}
+			a.recordActivity(u, "slides", "edits_count", 1, p.ID)
+			if ext := strings.ToLower(filepath.Ext(name)); ext == ".md" || ext == ".markdown" {
+				a.recordActivity(u, "slides", "slides_edited", countSlideSeparators(in.Content), p.ID)
 			}
 		}
 		if !safeProjectPath(name) {

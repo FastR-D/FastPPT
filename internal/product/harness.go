@@ -162,9 +162,13 @@ func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Pro
 		if path != "sessions" {
 			kind = "runs"
 		}
-		if _, err = a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", item.ID, p.ID, kind); err != nil {
+		registered, err := a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", item.ID, p.ID, kind)
+		if err != nil {
 			problem(w, 503, "任务登记失败，请使用相同 requestId 重试")
 			return
+		}
+		if n, _ := registered.RowsAffected(); kind == "runs" && n > 0 {
+			a.recordActivity(u, "ai_assistant", "ai_runs", 1, p.ID)
 		}
 	}
 	if path == "profiles" && resp.StatusCode == 200 {

@@ -264,6 +264,9 @@ func (a *App) gateway(w http.ResponseWriter, r *http.Request, u User, p Project,
 			}
 			a.publish(r.Context(), p.ID, "workspace", "file.changed", object{"path": "", "isDirectory": true, "type": "changed"})
 		}
+		if r.Method == http.MethodPost && resp.StatusCode >= 200 && resp.StatusCode < 300 && (strings.HasSuffix(path, "/preview/start") || strings.HasSuffix(path, "/preview/restart")) {
+			a.recordActivity(u, "preview", "preview_starts", 1, p.ID)
+		}
 		resp.Header.Del("Set-Cookie")
 		resp.Header.Del("Access-Control-Allow-Origin")
 		return nil

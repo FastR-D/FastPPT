@@ -13,6 +13,7 @@ import {
 } from '../api/autoRetry.js'
 import { useEventStream } from '../api/useEventStream.js'
 import { useGatewayClient } from '../api/useGatewayClient.js'
+import { productAPI, projectId } from '../product/api'
 
 import type {
   DeckSummary,
@@ -496,8 +497,18 @@ export const usePreviewStore = defineStore('preview', () => {
 
   async function downloadExport(): Promise<void> {
     if (exportJob.value?.status !== 'completed') return
+    const resourceId = projectId()
     try {
       await client.downloadExport(exportJob.value)
+      void productAPI('/api/telemetry/activity', {
+        method: 'POST',
+        body: JSON.stringify({
+          module: 'export',
+          metric_type: 'exports_count',
+          value: 1,
+          resource_id: resourceId,
+        }),
+      }).catch(() => {})
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : '下载导出文件失败'
     }

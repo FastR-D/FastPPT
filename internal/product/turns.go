@@ -134,7 +134,7 @@ func applyProjectFiles(dir string, baseline []syncFile, remote object, maxBytes,
 	}
 	return nil
 }
-func (a *App) startHarnessTurn(w http.ResponseWriter, r *http.Request, p Project, kind, id string, meta object) {
+func (a *App) startHarnessTurn(w http.ResponseWriter, r *http.Request, u User, p Project, kind, id string, meta object) {
 	if pending, err := a.recoverTurns(r, p, id); err != nil {
 		problem(w, 503, "无法读取未同步任务")
 		return
@@ -240,9 +240,13 @@ func (a *App) startHarnessTurn(w http.ResponseWriter, r *http.Request, p Project
 		return
 	}
 	runID := str(run["id"])
-	if _, err = a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind) VALUES($1,$2,'runs') ON CONFLICT DO NOTHING", runID, p.ID); err != nil {
+	registered, err := a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind) VALUES($1,$2,'runs') ON CONFLICT DO NOTHING", runID, p.ID)
+	if err != nil {
 		problem(w, 503, "运行登记失败")
 		return
+	}
+	if n, _ := registered.RowsAffected(); n > 0 {
+		a.recordActivity(u, "ai_assistant", "ai_runs", 1, p.ID)
 	}
 	if err = a.saveRecord(r.Context(), p.ID, "sync", runID, object{"baseline": baseline, "sessionId": id, "harness": kind, "state": "pending"}); err != nil {
 		problem(w, 503, "同步基线保存失败")

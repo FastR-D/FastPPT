@@ -282,6 +282,7 @@ func (a *App) shares(w http.ResponseWriter, r *http.Request, u User, p Project, 
 			problem(w, 503, "分享失败")
 			return
 		}
+		a.recordActivity(u, "collaboration", "shares_created", 1, p.ID)
 		respond(w, 201, object{"id": id, "token": token, "url": a.Public + "/shared/" + token})
 		return
 	}
@@ -381,6 +382,7 @@ func (a *App) comments(w http.ResponseWriter, r *http.Request, u User, p Project
 			problem(w, 503, "讨论保存失败")
 			return
 		}
+		a.recordActivity(u, "collaboration", "comments_count", 1, p.ID)
 	} else {
 		problem(w, 405, "method not allowed")
 		return
@@ -544,6 +546,9 @@ func (a *App) checkpoints(w http.ResponseWriter, r *http.Request, u User, p Proj
 	if err != nil || tx.Commit() != nil {
 		problem(w, 503, "快照操作失败")
 		return
+	}
+	if len(parts) == 1 {
+		a.recordActivity(u, "collaboration", "checkpoints_created", 1, p.ID)
 	}
 	if len(parts) > 1 {
 		if err = materializeFiles(dir, restored, true); err != nil {

@@ -35,6 +35,7 @@ type App struct {
 	following                                           sync.Map
 	files                                               sync.Map
 	render                                              *renderPool
+	telemetry                                           *telemetryReporter
 	DB                                                  *sql.DB
 	CAS                                                 *fastcas.Client
 	Public, Listen, Static, Issuer, ClientID, Bootstrap string
@@ -133,12 +134,14 @@ func New(ctx context.Context) (*App, error) {
 	}
 	a.render = newRenderPool()
 	a.render.hydrate = a.hydrateProjectDir
+	a.telemetry = newTelemetryReporter(a.Issuer, a.ClientID, secret)
 	return a, nil
 }
 func secureURL(u *url.URL) bool {
 	return u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1")
 }
 func (a *App) Close() {
+	a.telemetry.close()
 	if a.render != nil {
 		a.render.close()
 	}
@@ -316,6 +319,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if path == "/api/session" && r.Method == "GET" {
 		respond(w, 200, u)
+		return
+	}
+	if path == "/api/telemetry/activity" {
+		a.telemetryActivity(w, r, u)
 		return
 	}
 	if path == "/api/auth/logout" && r.Method == "POST" {

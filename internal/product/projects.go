@@ -108,6 +108,7 @@ func (a *App) projects(w http.ResponseWriter, r *http.Request, u User) {
 			problem(w, 503, "读取失败")
 			return
 		}
+		a.recordActivity(u, "portal", "documents_created", 1, id)
 		respond(w, 201, p)
 		return
 	}
