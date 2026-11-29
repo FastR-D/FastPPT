@@ -281,7 +281,8 @@ export class SlidevHost {
   readonly #fetch: typeof fetch
   readonly #cacheRoot: string
   readonly #cacheOwner: string
-  #cleanupStarted = false
+  #cleanup: Promise<void> | undefined
+  readonly #starting = new Map<string, Promise<SlidevProcessState>>()
 
   constructor(options: SlidevHostOptions = {}) {
     this.#commandFactory =
@@ -315,11 +316,17 @@ export class SlidevHost {
     return [...this.#processes.values()].map((process) => process.state)
   }
 
-  async start(input: SlidevStartInput): Promise<SlidevProcessState> {
-    if (!this.#cleanupStarted) {
-      this.#cleanupStarted = true
-      await cleanupStaleSlidevCaches(this.#cacheRoot)
-    }
+  start(input: SlidevStartInput): Promise<SlidevProcessState> {
+    const existing = this.#starting.get(input.deckId)
+    if (existing) return existing
+    const pending = this.#start(input)
+    this.#starting.set(input.deckId, pending)
+    void pending.finally(() => this.#starting.delete(input.deckId)).catch(() => {})
+    return pending
+  }
+
+  async #start(input: SlidevStartInput): Promise<SlidevProcessState> {
+    await (this.#cleanup ??= cleanupStaleSlidevCaches(this.#cacheRoot))
     const current = this.#processes.get(input.deckId)
     if (
       current &&
@@ -415,6 +422,7 @@ export class SlidevHost {
   }
 
   async restart(deckId: string): Promise<SlidevProcessState> {
+    await this.#starting.get(deckId)
     const managed = this.#processes.get(deckId)
     if (!managed)
       throw new Error(`Cannot restart unknown Slidev deck: ${deckId}`)
@@ -432,6 +440,7 @@ export class SlidevHost {
   }
 
   async stop(deckId: string): Promise<SlidevProcessState> {
+    await this.#starting.get(deckId)?.catch(() => {})
     const managed = this.#processes.get(deckId)
     if (!managed) return { deckId, status: 'stopped' }
     await this.#terminate(managed)
@@ -455,7 +464,7 @@ export class SlidevHost {
 
   async close(): Promise<void> {
     await Promise.all(
-      [...this.#processes.keys()].map(async (deckId) => this.stop(deckId)),
+      [...new Set([...this.#starting.keys(), ...this.#processes.keys()])].map(async (deckId) => this.stop(deckId)),
     )
   }
 

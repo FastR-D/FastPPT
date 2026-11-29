@@ -58,6 +58,36 @@ function processExists(pid: number): boolean {
 }
 
 describe('SlidevHost', () => {
+  it('coalesces overlapping starts before spawn and waits for readiness for every caller', async () => {
+    const root = temporaryRoot('fastppt-slidev-concurrent-'), entryFile = join(root, 'slides.md')
+    writeFileSync(entryFile, '# Concurrent')
+    let spawned = 0
+    const host = new SlidevHost({
+      cacheRoot: join(root, 'cache'),
+      commandFactory: (_input, port) => {
+        spawned++
+        return { command: process.execPath, args: ['-e', fakeServer, String(port)], cwd: root }
+      },
+    })
+    try {
+      const results = await Promise.all(Array.from({ length: 20 }, () => host.start({ deckId: 'shared', entryFile })))
+      expect(spawned).toBe(1)
+      expect(results.every(state => state.status === 'ready')).toBe(true)
+      expect(new Set(results.map(state => state.pid)).size).toBe(1)
+    } finally { await host.close() }
+  })
+
+  it('close during startup waits for and cleans up the pending process', async () => {
+    const root = temporaryRoot('fastppt-slidev-close-start-'), entryFile = join(root, 'slides.md')
+    writeFileSync(entryFile, '# Closing')
+    const host = new SlidevHost({cacheRoot: join(root, 'cache'), commandFactory: (_input, port) => ({command: process.execPath, args: ['-e', fakeServer, String(port)], cwd: root})})
+    const pending = host.start({deckId:'closing',entryFile})
+    await host.close()
+    const started = await pending
+    expect(host.getState('closing').status).toBe('stopped')
+    expect(processExists(started.pid!)).toBe(false)
+  })
+
   it('runs Slidev in development mode for preview and overview capture', () => {
     const runner = readFileSync(
       new URL('../runner.mjs', import.meta.url),
