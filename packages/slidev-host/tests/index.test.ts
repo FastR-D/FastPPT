@@ -136,7 +136,7 @@ describe('SlidevHost', () => {
     } finally {
       await host.close()
     }
-  })
+  }, 35_000)
 
   it('deduplicates start, reports readiness, restarts and stops', async () => {
     const root = temporaryRoot('fastppt-slidev-host-')

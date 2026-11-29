@@ -35,7 +35,7 @@ jobs:
           go-version-file: go.mod
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: '1.4.0'
+          bun-version: '1.4.5'
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @fastppt/fonts verify-fonts
       - run: pnpm typecheck --concurrency=2
@@ -99,7 +99,7 @@ jobs:
           RUNTIME_ENV: |
             FASTPPT_LISTEN=127.0.0.1:4318
             FASTPPT_DATA_DIR=/home/dev/fastppt-shared/data
-            FASTPPT_BUN=/home/dev/.local/share/fastdeploy/runtime/bun-1.4.0/bun
+            FASTPPT_BUN=/home/dev/.local/share/fastdeploy/runtime/bun-1.4.5/bun
             PLAYWRIGHT_BROWSERS_PATH=/home/dev/.cache/ms-playwright
             FASTPPT_PUBLIC_URL=https://ppt.fastrd.io
             FASTPPT_FASTCAS_ISSUER=${{ vars.FASTCAS_ISSUER }}

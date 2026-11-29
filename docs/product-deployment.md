@@ -4,7 +4,7 @@
 
 ## 构建与启动
 
-执行 `pnpm install --frozen-lockfile`。执行 `pnpm --filter @fastppt/web build`、`pnpm --filter @fastppt/render-worker build` 和 `pnpm build:server`。渲染依赖使用 Bun 1.4.0；Linux 必须提供可运行用户命名空间的 Bubblewrap。产品默认由用户浏览器完成导出捕获，无需服务器 Chromium；仅无人值守模式需要 Playwright 对应版本 Chromium。
+执行 `pnpm install --frozen-lockfile`。执行 `pnpm --filter @fastppt/web build`、`pnpm --filter @fastppt/render-worker build` 和 `pnpm build:server`。渲染依赖使用 Bun 1.4.5；Linux 必须提供可运行用户命名空间的 Bubblewrap。产品默认由用户浏览器完成导出捕获，无需服务器 Chromium；仅无人值守模式需要 Playwright 对应版本 Chromium。
 
 按根目录 `.env.example` 配置服务环境，然后执行 `bin/fastppt`。Go 不会自动读取 dotenv；systemd 使用 EnvironmentFile 或 FastDeploy 的私密配置注入。`/api/health` 检查数据库连通性。生产域名示例必须与实际 DNS、TLS 和 FastCAS 注册值一致。
 

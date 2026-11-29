@@ -1,6 +1,6 @@
 # 无窗口 CLI 工作流
 
-运行 CLI 和 MCP 入口需要 Bun 1.4.0 或更新版本；构建工具使用 Node.js。SQLite 使用 Bun 内置驱动，无需安装原生 `better-sqlite3`。
+运行 CLI 和 MCP 入口需要 Bun 1.4.5 或更新版本；构建工具使用 Node.js。SQLite 使用 Bun 内置驱动，无需安装原生 `better-sqlite3`。
 
 CLI 可以自动准备同工作区的 Gateway、Slidev 和独立 Chromium Worker，完成检查、源稿图片预览和可编辑 PPTX 导出。交互式网页仍可使用。Gateway、MCP 和 PPTX 转换器均不启动浏览器；浏览器由独立 Worker 持有。
 

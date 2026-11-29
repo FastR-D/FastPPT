@@ -113,7 +113,7 @@
   },
   "engines": {
     "node": ">=22.0.0",
-    "bun": ">=1.4.0"
+    "bun": ">=1.4.5"
   },
   "publishConfig": {
     "access": "public"
