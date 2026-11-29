@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import {
-  Box,
-  Button,
-  Header,
-  Panel,
-  Text,
-} from '@fastrd/ui-vue'
+import { Box, Button, Header, Panel, Text } from '@fastrd/ui-vue'
 import { isDark } from '../../color-mode.js'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import type { EditorView } from '@codemirror/view'
@@ -34,7 +28,7 @@ onMounted(async () => {
   const [
     { basicSetup },
     { markdown },
-    { EditorState, Compartment },
+    { EditorState, Compartment, Prec },
     { oneDark },
     { EditorView, keymap },
   ] = await Promise.all([
@@ -58,27 +52,29 @@ onMounted(async () => {
         basicSetup,
         markdown(),
         theme.of(isDark.value ? oneDark : []),
-        EditorView.theme({
-          '&': {
-            color: 'var(--color-text)',
-            backgroundColor: 'var(--color-panel)',
-          },
-          '.cm-content': {
-            caretColor: 'var(--color-accent-strong)',
-            padding: '12px 0',
-          },
-          '.cm-gutters': {
-            backgroundColor: 'var(--color-panel-raised)',
-            color: 'var(--color-muted)',
-            borderRight: '1px solid var(--color-border)',
-          },
-          '.cm-activeLine, .cm-activeLineGutter': {
-            backgroundColor: 'var(--color-selected)',
-          },
-          '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection':
-            { backgroundColor: 'var(--color-selected)' },
-          '&.cm-focused': { outline: 'none' },
-        }),
+        Prec.highest(
+          EditorView.theme({
+            '&': {
+              color: 'var(--color-text)',
+              backgroundColor: 'var(--color-panel)',
+            },
+            '.cm-content': {
+              caretColor: 'var(--color-accent-strong)',
+              padding: '12px 0',
+            },
+            '.cm-gutters': {
+              backgroundColor: 'var(--color-panel-raised)',
+              color: 'var(--color-muted)',
+              borderRight: '1px solid var(--color-border)',
+            },
+            '.cm-activeLine, .cm-activeLineGutter': {
+              backgroundColor: 'var(--color-selected)',
+            },
+            '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection':
+              { backgroundColor: 'var(--color-selected)' },
+            '&.cm-focused': { outline: 'none' },
+          }),
+        ),
         EditorView.lineWrapping,
         keymap.of([
           {
