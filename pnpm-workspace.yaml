@@ -18,7 +18,15 @@ catalog:
   vite: 8.3.8
   vitest: ^5.1.0
   zod: ^4.0.14
-
-onlyBuiltDependencies:
-  - better-sqlite3
-  - esbuild
+overrides:
+  markdown-it: ^14.3.0
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  playwright-chromium: false
+  sharp: true
+  vue-demi: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - "@fastrd/ui-foundation@0.5.0"
+  - "@fastrd/ui-vue@0.5.0"
