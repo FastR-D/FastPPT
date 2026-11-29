@@ -1473,7 +1473,7 @@ describe('gateway', { timeout: 30_000 }, () => {
         outputName: requestedName,
       },
     })
-    expect(created.statusCode).toBe(200)
+    expect(created.statusCode, created.body).toBe(200)
     const exportId = z
       .object({ id: z.string().uuid(), outputName: z.string() })
       .parse(created.json())
