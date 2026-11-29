@@ -212,9 +212,8 @@ export class ResourceLibrary {
     // Gallery cards need only page HTML; semantic graphs are loaded by read().
     const markdown = await readFile(await this.filePath(entry.file), 'utf8')
     // Only trusted, locally generated HTML from the library is rendered. Serve
-    // in an opaque sandbox with CSP; neither Markdown nor source PPT can execute JS.
+    // in a script-disabled sandbox with CSP; same-origin fonts retain authentication.
     const body = markdown.replace(/^---\n[\s\S]*?\n---\n/, '')
-      .replaceAll('../assets/', '../assets/')
     const ratio = entry.aspect
     return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{display:grid;place-items:center;background:#eef1f4}main{position:relative;width:min(100vw,${ratio * 100}vh);height:min(100vh,${100 / ratio}vw)}</style><main>${body}</main></html>`
   }

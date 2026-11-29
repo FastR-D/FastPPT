@@ -20,6 +20,25 @@ source SHA-256, original slide order, coverage, exclusions and warnings.
 - `src/index.ts`: deterministic multilingual retrieval, paging and protected reads.
 - `SKILL.md`: LLM composition/reuse contract.
 
+## Hosted release assets
+
+A code checkout alone does not contain the binary resource pack: `assets/` is
+ignored by Git. Install the **matching complete pack** alongside `index.json`
+and `pages/`, then run this check before creating the FastDeploy release:
+
+```bash
+pnpm --filter @fastppt/resources verify:assets
+```
+
+The release packager includes `packages/` and the Go render sandbox mounts it
+read-only, including resources, animations, palettes, icons and fonts. Keep
+`packages/resources/assets/` in that release tree. A missing image or font still
+returns 404 even with working proxy headers and project-prefixed URLs. The asset
+check reports missing files and exits unsuccessfully rather than accepting an
+incomplete installation. Images generated from the original PDF render and font
+subsets may differ from the raw PPTX media; copying PPTX media alone cannot
+restore the filenames referenced by the existing pages.
+
 ## Rebuild and search
 
 To extract Base64 image URLs from `pages/**/*.md` into **`packages/resources/assets/`**:

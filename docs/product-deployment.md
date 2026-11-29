@@ -14,6 +14,23 @@
 
 AgentHost 转发每位用户的访问令牌到 FastHarness。Runtime 的 `FASTCAS_CLIENT_IDS` 必须包含本产品 client ID；配置 profile 的 `subjects` 必须包含获准用户的准确 `issuer|sub`。FastPPT 使用 workspace 环境；必须发布 fastppt@0.2.0 和主题清单中要求的准确技能版本。当前 Claude provider 不支持 workspace，因此不能配置为可用的 PPT 写入环境。项目文件上传、结果回写和冲突检查由 Go 控制。
 
+## FastResearch 工作区摘要
+
+`POST /api/integrations/fastresearch/workspace` 接收 `{"subject":"<用户 CAS sub>"}`，
+返回 `fastresearch.workspace.v1`，`appId` 为 `fast-ppt`。该接口使用服务 Bearer JWT，
+不需要浏览器 Cookie 或 Origin。FastCAS 令牌必须面向 FastPPT 的 client ID、包含
+`workspace:read`，且是来自 `fastresearch` 的服务令牌；请求时还会查询令牌的实时状态。
+如调用方使用其他服务 client ID，设置 `FASTPPT_FASTRESEARCH_CLIENT_ID`。
+
+摘要按当前 issuer 与用户 sub 查找账号。未注册返回 `missing`，停用返回 `inactive`，
+两者均不返回个人数据。启用账号返回其可访问、未归档项目的文稿数、团队与协作文稿数、
+云端快照数及最近更新的最多六个项目；管理员的全站管理权限不扩大个人摘要范围。
+
+云端版式预览还需要完整的资源包：发布前安装与索引匹配的
+`packages/resources/assets/`，并运行 `pnpm --filter @fastppt/resources verify:assets`。
+该目录受 Git 忽略规则影响，单独检出代码不能恢复图片和字体。详情见
+[资源包发布检查](../packages/resources/README.md#hosted-release-assets)。
+
 ## 部署顺序
 
 1. 发布包含本次 `config/apps.json` 的 FastDeploy 提交。部署包携带固定提交中的 profile，部署器创建缺失的服务单元；先初始化各自的 PostgreSQL 数据库和运行目录。

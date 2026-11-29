@@ -46,7 +46,7 @@ onUnmounted(() => observer?.disconnect())
       v-if="visible"
       :key="url"
       :src="url"
-      sandbox=""
+      sandbox="allow-same-origin"
       tabindex="-1"
       :title="title"
     ></Frame>

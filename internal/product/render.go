@@ -203,11 +203,6 @@ func (a *App) gateway(w http.ResponseWriter, r *http.Request, u User, p Project,
 	if a.control(w, r, u, p, strings.TrimPrefix(path, "api/v1/")) {
 		return
 	}
-	// Only an owned preview may be embedded by the product's same-origin UI.
-	// Login, administration and the other application routes remain unframeable.
-	if strings.HasPrefix(path, "api/v1/preview/") {
-		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
-	}
 	// Registry mutations run through a release. Imported documents are project data,
 	// but the packaged shared theme registry is immutable for ordinary accounts.
 	if r.Method != "GET" && (strings.HasPrefix(path, "api/v1/themes/") || strings.Contains(path, "imports/pptx-theme") || strings.HasPrefix(path, "api/v1/pptx-import")) {
@@ -234,25 +229,12 @@ func (a *App) gateway(w http.ResponseWriter, r *http.Request, u User, p Project,
 			return
 		}
 	}
-	target, _ := url.Parse("http://127.0.0.1")
-	proxy := httputil.NewSingleHostReverseProxy(target)
-	proxy.Transport = &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", worker.socket)
-	}, ResponseHeaderTimeout: 130 * time.Second}
-	original := proxy.Director
-	proxy.Director = func(req *http.Request) {
-		original(req)
-		req.URL.Path = "/" + path
-		req.URL.RawPath = ""
-		req.Host = "127.0.0.1"
-		req.Header.Del("Cookie")
-		req.Header.Del("Authorization")
-		req.Header.Del("Origin")
-		req.Header.Del("X-Forwarded-For")
-	}
+	proxy := newRenderProxy(worker.socket, path, w)
+	defer proxy.Transport.(*http.Transport).CloseIdleConnections()
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) {
 		problem(w, 502, "渲染工作进程调用失败")
 	}
+	modifyResponse := proxy.ModifyResponse
 	proxy.ModifyResponse = func(resp *http.Response) error {
 		if persist && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			files, e := snapshotCloudDir(dir)
@@ -267,9 +249,7 @@ func (a *App) gateway(w http.ResponseWriter, r *http.Request, u User, p Project,
 		if r.Method == http.MethodPost && resp.StatusCode >= 200 && resp.StatusCode < 300 && (strings.HasSuffix(path, "/preview/start") || strings.HasSuffix(path, "/preview/restart")) {
 			a.recordActivity(u, "preview", "preview_starts", 1, p.ID)
 		}
-		resp.Header.Del("Set-Cookie")
-		resp.Header.Del("Access-Control-Allow-Origin")
-		return nil
+		return modifyResponse(resp)
 	}
 	proxy.ServeHTTP(w, r)
 }
@@ -282,4 +262,61 @@ func (p *renderPool) stop(id string) {
 		<-w.done
 		delete(p.workers, id)
 	}
+}
+
+// Keep the public project prefix out of worker requests without changing query
+// strings or response bodies (including compressed and binary assets).
+func newRenderProxy(socket, path string, w http.ResponseWriter) *httputil.ReverseProxy {
+	target, _ := url.Parse("http://127.0.0.1")
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy.Transport = &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
+	}, ResponseHeaderTimeout: 130 * time.Second}
+	original := proxy.Director
+	proxy.Director = func(req *http.Request) {
+		original(req)
+		req.URL.Path = "/" + path
+		req.URL.RawPath = ""
+		req.Host = "127.0.0.1"
+		req.Header.Del("Cookie")
+		req.Header.Del("Authorization")
+		req.Header.Del("Origin")
+		req.Header.Del("X-Forwarded-For")
+	}
+	proxy.ModifyResponse = func(resp *http.Response) error {
+		resp.Header.Del("Set-Cookie")
+		resp.Header.Del("Access-Control-Allow-Origin")
+		if embeddedRenderPath(path) {
+			// ReverseProxy adds upstream headers, so remove the outer DENY first.
+			w.Header().Del("X-Frame-Options")
+			resp.Header.Set("X-Frame-Options", "SAMEORIGIN")
+			policies := resp.Header.Values("Content-Security-Policy")
+			resp.Header.Del("Content-Security-Policy")
+			if len(policies) == 0 {
+				policies = []string{""}
+			}
+			for _, policy := range policies {
+				directives := []string{}
+				for _, directive := range strings.Split(policy, ";") {
+					fields := strings.Fields(directive)
+					if len(fields) > 0 && !strings.EqualFold(fields[0], "frame-ancestors") {
+						directives = append(directives, strings.TrimSpace(directive))
+					}
+				}
+				directives = append(directives, "frame-ancestors 'self'")
+				resp.Header.Add("Content-Security-Policy", strings.Join(directives, "; "))
+			}
+		}
+		return nil
+	}
+	return proxy
+}
+
+func embeddedRenderPath(path string) bool {
+	for _, prefix := range []string{"api/v1/preview/", "api/v1/animations/preview/", "api/v1/resources/", "api/v1/palettes/", "api/v1/icons/"} {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return false
 }

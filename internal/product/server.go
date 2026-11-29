@@ -31,6 +31,7 @@ import (
 var schema string
 
 type App struct {
+	workspaceCAS                                        workspaceTokenVerifier
 	presence                                            presenceTracker
 	following                                           sync.Map
 	files                                               sync.Map
@@ -302,6 +303,11 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.static(w, r)
+		return
+	}
+	// Server-to-server JWT authentication is independent of browser sessions/CSRF.
+	if path == "/api/integrations/fastresearch/workspace" {
+		a.workspaceActivity(w, r)
 		return
 	}
 	if r.Method != "GET" && r.Method != "HEAD" && r.Header.Get("Origin") != a.Public {

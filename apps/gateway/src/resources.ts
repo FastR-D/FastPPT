@@ -29,7 +29,7 @@ export function registerResourceRoutes(app: FastifyInstance, library = new Resou
   app.get<{ Params: { id: string } }>('/api/v1/resources/preview/:id', async (request, reply) => {
     const content = await library.preview(z.string().regex(/^[a-z0-9][a-z0-9-]{0,100}$/).parse(request.params.id))
     if (!content) return reply.code(404).send()
-    return reply.header('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'unsafe-inline'; sandbox")
+    return reply.header('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'unsafe-inline'; sandbox allow-same-origin")
       .header('X-Content-Type-Options', 'nosniff').type('text/html; charset=utf-8').send(content)
   })
   app.get<{ Params: { file: string } }>('/api/v1/resources/assets/:file', async (request, reply) => {
