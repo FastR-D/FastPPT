@@ -9,7 +9,7 @@ import {
   watch,
 } from 'vue'
 
-import { productAPI, projectId } from '../product/api'
+import { projectId } from '../product/api'
 import CollaborationPanel from '../components/workspace/CollaborationPanel.vue'
 import {useCollaborationStore} from '../stores/collaboration'
 import AgentWorkspace from '../components/workspace/AgentWorkspace.vue'
@@ -270,23 +270,10 @@ function runCommand(command: WorkspaceCommand): void {
 
 watch(()=>[filesStore.selectedFile?.path??previewStore.selectedDeck?.entryFile??'',selectedPage.value] as const,([path,page])=>{collaboration.activeFile=path;collaboration.slideIndex=page},{immediate:true})
 
-let activityHeartbeat: ReturnType<typeof setInterval> | undefined
 
 onMounted(async () => {
   await collaboration.start()
   if(controller.signal.aborted)return
-  activityHeartbeat = setInterval(() => {
-    if (document.visibilityState !== 'visible') return
-    void productAPI('/api/telemetry/activity', {
-      method: 'POST',
-      body: JSON.stringify({
-        module: workspaceMode.value,
-        metric_type: 'active_seconds',
-        value: 60,
-        resource_id: projectId(),
-      }),
-    }).catch(() => {})
-  }, 60_000)
   window.addEventListener('keydown', handleWorkspaceShortcut)
   void workspaceStore.load(controller.signal)
   void filesStore.start(controller.signal)
@@ -294,7 +281,6 @@ onMounted(async () => {
   void sessionsStore.load(controller.signal)
 })
 onUnmounted(() => {
-  if (activityHeartbeat) clearInterval(activityHeartbeat)
   window.removeEventListener('keydown', handleWorkspaceShortcut)
   collaboration.stop()
   controller.abort()

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -120,7 +121,7 @@ func (t *telemetryReporter) flush(ctx context.Context, events []activityEvent) {
 	if err != nil {
 		return
 	}
-	req.SetBasicAuth(t.clientID, t.secret)
+	req.SetBasicAuth(url.QueryEscape(t.clientID), url.QueryEscape(t.secret))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := t.client.Do(req)
 	if err == nil {

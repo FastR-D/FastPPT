@@ -1,3 +1,4 @@
+export let telemetryIdentity = ""
 export interface ProductUser {
   id: string
   name: string
@@ -36,6 +37,7 @@ export async function productAPI<T = unknown>(
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
   const value: unknown = await response.json()
+  if (response.status === 401) telemetryIdentity = ""
   if (!response.ok) {
     const message =
       typeof value === 'object' &&
@@ -46,6 +48,8 @@ export async function productAPI<T = unknown>(
         : `请求失败 (${response.status})`
     throw new Error(message)
   }
+  if (path === "/api/session" && value && typeof value === "object" && "id" in value) telemetryIdentity = String(value.id)
+  if (path === "/api/logout") telemetryIdentity = ""
   return value as T
 }
 export const putRecord = async (

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +27,9 @@ func TestTelemetryBatchAndBasicAuth(t *testing.T) {
 	batches := make(chan []activityEvent, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, secret, ok := r.BasicAuth()
-		if !ok || id != "fastppt" || secret != "secret" {
+		id, _ = url.QueryUnescape(id)
+		secret, _ = url.QueryUnescape(secret)
+		if !ok || id != "fastppt" || secret != "secret+%: space" {
 			t.Error("missing client Basic Auth")
 		}
 		if r.Method != "POST" || r.URL.Path != "/issuer/api/v1/telemetry/events" || r.Header.Get("Content-Type") != "application/json" {
@@ -42,7 +45,7 @@ func TestTelemetryBatchAndBasicAuth(t *testing.T) {
 		w.WriteHeader(200)
 	}))
 	defer server.Close()
-	reporter := newTelemetryReporter(server.URL+"/issuer/", "fastppt", "secret")
+	reporter := newTelemetryReporter(server.URL+"/issuer/", "fastppt", "secret+%: space")
 	defer reporter.close()
 	if reporter.client.Timeout != 4*time.Second || telemetryInterval != 10*time.Second {
 		t.Fatal("incorrect timeout or flush interval")
@@ -111,7 +114,7 @@ func TestTelemetryDoesNotBlock(t *testing.T) {
 	}))
 	defer server.Close()
 	defer close(release)
-	reporter := newTelemetryReporter(server.URL, "client", "secret")
+	reporter := newTelemetryReporter(server.URL, "client", "secret+%: space")
 	defer reporter.close()
 	a := &App{telemetry: reporter}
 	for i := 0; i < telemetryBatchSize; i++ {
@@ -140,7 +143,7 @@ func TestTelemetryDoesNotBlock(t *testing.T) {
 }
 
 func TestTelemetryUnconfigured(t *testing.T) {
-	for _, config := range [][3]string{{"", "id", "secret"}, {"https://issuer", "", "secret"}, {"https://issuer", "id", ""}} {
+	for _, config := range [][3]string{{"", "id", "secret+%: space"}, {"https://issuer", "", "secret+%: space"}, {"https://issuer", "id", ""}} {
 		reporter := newTelemetryReporter(config[0], config[1], config[2])
 		if reporter != nil {
 			reporter.close()
