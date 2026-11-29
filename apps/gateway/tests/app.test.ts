@@ -249,7 +249,7 @@ afterEach(async () => {
     ),
   )
   temporaryDirectories.clear()
-})
+}, 30_000)
 
 function nextMessage(socket: WebSocket): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -686,7 +686,8 @@ class UnexpectedErrorHarness extends FakeCodexHarness {
   }
 }
 
-describe('gateway', () => {
+// Exports start a real Slidev process; allow cold dependency optimization.
+describe('gateway', { timeout: 30_000 }, () => {
   it('exposes health without authentication', async () => {
     const root = mkdtempSync(join(tmpdir(), 'fastppt-gateway-'))
     const app = await makeApp(root)
@@ -1472,7 +1473,7 @@ describe('gateway', () => {
         outputName: requestedName,
       },
     })
-    expect(created.statusCode).toBe(200)
+    expect(created.statusCode, created.body).toBe(200)
     const exportId = z
       .object({ id: z.string().uuid(), outputName: z.string() })
       .parse(created.json())

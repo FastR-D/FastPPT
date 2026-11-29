@@ -9,6 +9,9 @@ export interface CliRuntimePaths {
   commonSkillRoot: string
   mcpServerEntry: string
   slidevRunnerPath: string
+  gatewayEntry?: string
+  workerEntry?: string
+  controlPath?: string
 }
 
 export function resolveCliRuntimePaths(
@@ -19,9 +22,12 @@ export function resolveCliRuntimePaths(
   return {
     packageRoot,
     bundledThemesRoot: join(packageRoot, 'themes'),
-    themesRoot: join(homeDirectory, '.fastppt', 'themes'),
+    themesRoot: process.env.FASTPPT_THEMES_ROOT ?? join(homeDirectory, '.fastppt', 'themes'),
     commonSkillRoot: join(packageRoot, 'fastppt-skill'),
     mcpServerEntry: join(packageRoot, 'runtime', 'mcp-server.js'),
     slidevRunnerPath: join(packageRoot, 'runner.mjs'),
+    gatewayEntry: join(packageRoot, 'runtime/runtime-gateway.js'),
+    workerEntry: join(packageRoot, 'runtime/render-worker.js'),
+    controlPath: join(packageRoot, 'runtime/render-control.js'),
   }
 }

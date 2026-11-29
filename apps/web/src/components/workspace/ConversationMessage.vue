@@ -103,7 +103,13 @@ async function copy(): Promise<void> {
   text-align: left;
 }
 .message-markdown :deep(th) {
+  color: var(--color-text);
   background: var(--color-panel-raised);
+  font-weight: 600;
+}
+.message-markdown :deep(td) {
+  color: var(--color-text);
+  background: var(--color-panel);
 }
 .message-markdown :deep(hr) {
   border: 0;

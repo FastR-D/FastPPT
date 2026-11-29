@@ -11,6 +11,8 @@ import {
   SlidevProcessStateSchema,
 } from '@fastppt/protocol'
 import { z } from 'zod'
+import { RenderClient, RuntimeCoordinator } from '@fastppt/render-runtime'
+import type { RenderRuntimePaths } from '@fastppt/render-runtime'
 
 import type {
   BrowserCaptureDelegate,
@@ -37,12 +39,20 @@ export class GatewayBrowserCaptureDelegate
   implements BrowserCaptureDelegate, ImageProductionDelegate
 {
   readonly #workspaceRoot: string
+  readonly #renderPaths: RenderRuntimePaths | undefined
 
-  constructor(workspaceRoot: string) {
+  constructor(workspaceRoot: string, renderPaths?: RenderRuntimePaths) {
     this.#workspaceRoot = workspaceRoot
+    this.#renderPaths=renderPaths
+  }
+
+  async #render<T>(action:(client:RenderClient,runtime:RuntimeCoordinator)=>Promise<T>,capture:'headless'|'web'='headless') {
+    const runtime=new RuntimeCoordinator({root:this.#workspaceRoot,paths:this.#renderPaths!,capture})
+    try{await runtime.prepare();return await action(new RenderClient(runtime),runtime)}finally{await runtime.dispose()}
   }
 
   async inspectOverflow(input: { path: string; slide: number }) {
+    if(this.#renderPaths)return this.#render(client=>client.inspect(input.path,'overflow',input.slide))
     const deck = await this.#resolveDeck(input.path)
     const job = await this.#request(
       `/api/v1/decks/${encodeURIComponent(deck.id)}/inspections/overflow`,
@@ -60,6 +70,7 @@ export class GatewayBrowserCaptureDelegate
   }
 
   async inspectQuality(input: { path: string; slide: number }) {
+    if(this.#renderPaths)return this.#render(client=>client.inspect(input.path,'quality',input.slide))
     const deck = await this.#resolveDeck(input.path)
     const job = await this.#request(
       `/api/v1/decks/${encodeURIComponent(deck.id)}/inspections/quality`,
@@ -80,6 +91,7 @@ export class GatewayBrowserCaptureDelegate
   }
 
   async getQualityReport(path: string) {
+    if(this.#renderPaths)return this.#render(async(client,runtime)=>{const deck=await client.deck(path);return runtime.request(`/api/v1/decks/${deck.id}/quality-report`)},'web')
     const deck = await this.#resolveDeck(path)
     return await this.#request(
       `/api/v1/decks/${encodeURIComponent(deck.id)}/quality-report`,
@@ -88,6 +100,7 @@ export class GatewayBrowserCaptureDelegate
   }
 
   async getPreviewStatus(path: string) {
+    if(this.#renderPaths)return this.#render(async(client,runtime)=>{const deck=await client.deck(path);return runtime.request(`/api/v1/decks/${deck.id}/preview/status`)},'web')
     const deck = await this.#resolveDeck(path)
     return await this.#request(
       `/api/v1/decks/${encodeURIComponent(deck.id)}/preview/status`,
@@ -96,6 +109,14 @@ export class GatewayBrowserCaptureDelegate
   }
 
   async exportEditablePptx(input: { path: string; outputName: string }) {
+    if(this.#renderPaths)return this.#render(async(client,runtime)=>{
+      const job=await client.export(input.path,input.outputName)
+      if(job.status==='review-required')return job
+      const directory=join(this.#workspaceRoot,'.fastppt/exports/mcp',job.id)
+      await mkdir(directory,{recursive:true});const path=join(directory,job.outputName)
+      await writeFile(`${path}.partial`,await runtime.bytes(`/api/v1/exports/${job.id}/download`));await rename(`${path}.partial`,path)
+      return{...job,path}
+    })
     const deck = await this.#resolveDeck(input.path)
     const job = await this.#request(
       `/api/v1/decks/${encodeURIComponent(deck.id)}/exports`,

@@ -1,20 +1,19 @@
 # FastPPT
 
-FastPPT 是一个本地优先的 AI 演示文稿工作区。它把 Claude Code、OpenAI Codex、Slidev 实时预览、主题 Skill 和可编辑 PPTX 导出整合到同一套工作流中。
-
-浏览器负责编辑、预览与导出捕获；本地 `fastppt` 命令负责工作区文件、Agent 会话、主题、Skill、MCP、Slidev 进程和 PPTX 转换。
+FastPPT 是 AI 演示文稿工作区。产品服务使用 Go，负责 FastCAS 登录、PostgreSQL 项目与会话、权限管理、文件操作和 Harness 接入；渲染任务按需启动隔离的 Bun 进程，运行 Slidev、Chromium 和可编辑 PPTX 导出。
 
 ```text
-FastPPT Web
+FastPPT Web（FastUI）
     │ HTTP + WebSocket
     ▼
-本地 Gateway（127.0.0.1:4317）
-    ├── Claude Code / Codex Harness
-    ├── Slidev 实时预览
-    ├── Theme + Skill 管理
-    ├── 工作区文件与 SQLite 状态
-    └── Slidewave 可编辑 PPTX 导出
+Go 产品服务（127.0.0.1:4318）
+    ├── FastCAS / PostgreSQL / 产品管理台
+    ├── 本地 FastHarness 或云端 AgentHost
+    └── 项目独立的 Unix socket
+            └── Bun 渲染进程 → Slidev / Chromium / Slidewave
 ```
+
+产品服务的构建、配置和发布参见 [产品部署](docs/product-deployment.md)。下文的独立 CLI 仍用于本地演示文稿操作；生产服务入口为 `bin/fastppt`。
 
 ## 功能
 
@@ -24,7 +23,7 @@ FastPPT Web
 - 提供内置主题，也可以从现有 PPTX 提取并生成新主题。
 - 支持图片、复杂 CSS、背景、透明度、字体嵌入和溢出检查。
 - 将浏览器中的 Slidev 页面导出为可继续编辑的 PPTX。
-- 所有文件、缓存、导出和运行状态默认保留在本地。
+- 本地工作区与云端项目分别保存文件、缓存和导出；云端身份、项目版本和管理审计使用 PostgreSQL。
 
 ## 使用代码
 
@@ -243,8 +242,11 @@ fastppt deck format --dir ./deck --path slides.md
 fastppt deck validate --dir ./deck --path slides.md --json
 fastppt deck generate --dir ./deck --input-file generation.json --json
 fastppt session status --dir ./deck --harness codex --session <id> --json
-fastppt preview start --dir ./deck --path slides.md
-fastppt deck export --dir ./deck --path slides.md --output-name presentation.pptx --json
+fastppt render install
+fastppt doctor --scope render --dir ./deck
+fastppt preview render --dir ./deck --path slides.md --output ./preview --json
+fastppt deck quality --dir ./deck --path slides.md --all --json
+fastppt deck export --dir ./deck --path slides.md --output ./presentation.pptx --preview slidev --json
 ```
 
 任何核心工具都可通过 `fastppt tools call <工具名> --input-file args.json` 调用，
@@ -257,11 +259,23 @@ revision，再通过 `deck write --revision <revision>` 防止覆盖并发修改
 - `fastppt-theme-create`：从设计契约创建主题，或从 PPTX 提取，再编译设计系统、生成主题 Skill、检查五页样例。
 - `fastppt-ppt-generate`：从用户 brief 到 deck 生成、验证、预览检查和可编辑 PPTX 导出。
 
-主题工具和本地 Markdown 操作可以独立运行。AI 生成与预览需要先启动 Gateway；
-渲染检查和 PPTX 捕获需要连接 FastPPT 浏览器预览。`deck generate` 返回后台任务回执，
-需通过 `session status` 检查实际结果。在 Gateway 运行期间创建或修改主题后，运行
-`fastppt theme rescan` 更新其注册表。
+主题工具和本地 Markdown 操作可以独立运行。生成、图片预览、渲染检查和导出会自动
+准备并释放本地运行时，无需预先启动服务或打开网页。浏览器引擎只在显式执行
+`render install` 时下载；已有引擎可通过 `--browser-path` 指定。`deck generate`
+返回任务回执，通过 `session wait` 等待实际结果。交互式 `preview start` 仍配合
+`fastppt start` 使用。运行中的主题注册表可通过 `fastppt theme rescan` 更新。
+
+`preview render --watch` 持续更新源稿图片，失败时保留最近成功结果并标记 stale。
+`deck export --preview both` 可调用 LibreOffice/Poppler 渲染实际 PPTX，并交付配对
+图片和差异报告。应用渲染、文件结构、源稿截图与对象编辑分别记录验证状态。
+输出默认不覆盖，替换已有产物须显式使用 `--overwrite`。详见
+[无窗口 CLI 使用与兼容说明](docs/cli-headless.md)。Linux 已完成真实安装包验收；
+macOS、Windows 实机验证待补。
 
 完整参数示例见 [CLI 参考](packages/fastppt-skill/references/cli.md)，
 流程见 [主题创建 Skill](packages/fastppt-skill/theme-create/SKILL.md) 与
 [PPT 生成 Skill](packages/fastppt-skill/ppt-generate/SKILL.md)。
+
+主题可在 `custom/` 保存推荐单页版式，助手会先检索当前主题，再读取源码、替换内容并
+迁移素材。CLI 使用 `theme custom-search` 和 `theme custom-read`；目录规范与示例见
+[主题推荐版式](docs/theme-custom.md)。

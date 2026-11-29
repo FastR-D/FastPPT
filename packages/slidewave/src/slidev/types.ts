@@ -1,4 +1,4 @@
-import type { Layout } from '../types'
+import type { Layout } from '../types.js'
 
 export * from '../snapshot-types.js'
 export type {
@@ -20,7 +20,7 @@ export interface HtmlCaptureOptions {
   ready?: () => void | Promise<void>
   precision?: number
   /** Component-level capture policy. Defaults to built-in theme auto-detection. */
-  theme?: import('./themes/types').SlidevCaptureThemeOption
+  theme?: import('./themes/types.js').SlidevCaptureThemeOption
 }
 
 export interface SlidevCaptureOptions extends Omit<HtmlCaptureOptions, 'id'> {

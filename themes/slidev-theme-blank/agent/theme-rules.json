@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "design.allowed-layouts",
+      "kind": "allowed-layouts",
+      "layouts": [
+        "default",
+        "blank",
+        "cover"
+      ],
+      "severity": "error",
+      "message": "Use a registered layout from this theme."
+    }
+  ]
+}

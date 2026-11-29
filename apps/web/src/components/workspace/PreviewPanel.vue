@@ -31,9 +31,11 @@ import {
   SLIDEWAVE_CAPTURE_PROTOCOL_VERSION,
   isSlidewaveCaptureMessage,
   negotiateSnapshotVersion,
+  isCaptureMessageFromFrame,
+  postCaptureRequest,
 } from '@fastppt/slidewave/browser'
 
-import { resolveGatewayUrl } from '../../api/useGatewayClient.js'
+import { resolveGatewayEndpoint } from '../../api/useGatewayClient.js'
 import RegionSelector from './RegionSelector.vue'
 import { useDetailsMenu } from '../../workspace/use-details-menu.js'
 import { createPageWheelHandler } from '../../workspace/page-wheel.js'
@@ -42,6 +44,7 @@ import ThemeRuleExceptionsPanel from './ThemeRuleExceptionsPanel.vue'
 
 import type {
   SlideRegion,
+  CaptureJob,
   DeckSummary,
   BrowserInspectionJob,
   DeckValidationResult,
@@ -107,7 +110,12 @@ const emit = defineEmits<{
 const selectingRegion = shallowRef(false)
 const slideBounds = shallowRef<SlideRegion>()
 const slideAspect = shallowRef(16 / 9)
-watch(() => props.selectedDeckId, () => { slideAspect.value = 16 / 9 })
+watch(
+  () => props.selectedDeckId,
+  () => {
+    slideAspect.value = 16 / 9
+  },
+)
 watch(
   () => [props.selectedDeckId, props.frameRevision],
   () => {
@@ -181,10 +189,7 @@ const deckOptions = computed<readonly SelectItem[]>(() =>
 )
 const proxiedPreviewUrl = computed(() => {
   if (!props.state?.port) return props.state?.previewUrl
-  return new URL(
-    `/api/v1/preview/p${String(props.state.port)}/`,
-    resolveGatewayUrl(),
-  ).toString()
+  return resolveGatewayEndpoint(`/api/v1/preview/p${String(props.state.port)}/`).toString()
 })
 const previewUrl = computed(() => {
   if (!proxiedPreviewUrl.value) return undefined
@@ -196,7 +201,7 @@ const statusMessage = computed(
   () =>
     props.error ??
     props.state?.lastError?.message ??
-    '选择 Deck 并启动受管理的本地 Slidev 进程。',
+    '选择演示文稿并启动云端预览。',
 )
 const themeLabel = computed(() => (props.theme ? props.theme.displayName : ''))
 const exporting = computed(() =>
@@ -220,24 +225,32 @@ watch(
   },
 )
 const pageInput = shallowRef('')
-watch(() => [props.selectedDeckId, props.frameRevision], () => {
-  pendingPage.value = props.requestedPage ?? 1
-  currentPage.value = undefined
-  pageInput.value = String(pendingPage.value)
-})
+watch(
+  () => [props.selectedDeckId, props.frameRevision],
+  () => {
+    pendingPage.value = props.requestedPage ?? 1
+    currentPage.value = undefined
+    pageInput.value = String(pendingPage.value)
+  },
+)
 const captureRequestId = shallowRef<string>()
 const captureError = shallowRef<string>()
 const captureConnected = shallowRef(false)
 const captureSnapshotVersions = shallowRef<number[]>([1])
 const capturedSlides = shallowRef(0)
 const captureSlideCount = shallowRef(0)
-const captureActive = computed(
-  () =>
-    ((props.exportJob?.status === 'queued' &&
-      props.exportJob.phase === 'awaiting-browser-capture') ||
-      props.inspectionJob?.status === 'queued') &&
-    Boolean(proxiedPreviewUrl.value),
-)
+const captureActive = computed(() => {
+  const active =
+    props.inspectionJob?.status === 'queued'
+      ? props.inspectionJob
+      : props.exportJob?.status === 'queued' &&
+          props.exportJob.phase === 'awaiting-browser-capture'
+        ? props.exportJob
+        : undefined
+  return Boolean(
+    active && active.captureProvider !== 'headless' && proxiedPreviewUrl.value,
+  )
+})
 const captureJobId = computed(
   () =>
     (props.inspectionJob?.status === 'queued'
@@ -352,10 +365,89 @@ function captureTheme(): NonNullable<SlidewaveCaptureRequest['theme']> {
   return props.theme?.themeId === 'slidev-theme-landing' ? 'landing' : 'auto'
 }
 
-function requestCapture(): void {
+let webLease: { job: CaptureJob; token: string } | undefined
+let webHeartbeat: ReturnType<typeof setInterval> | undefined
+let claiming = false
+async function completeWebCapture(result: unknown) {
+  if (!webLease) return
+  const { job, token } = webLease
+  const response = await fetch(
+    resolveGatewayEndpoint(`/api/v1/render/web/jobs/${job.id}/complete`),
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-fastppt-web-capture': token,
+      },
+      body: JSON.stringify({
+        workerId: job.workerId,
+        leaseToken: job.leaseToken,
+        attempt: job.attempt,
+        result,
+      }),
+    },
+  )
+  if (!response.ok) throw new Error(await response.text())
+  if (webHeartbeat) clearInterval(webHeartbeat)
+  webHeartbeat = undefined
+  webLease = undefined
+}
+async function requestCapture(): Promise<void> {
   const frameWindow = captureFrame.value?.contentWindow
   const previewUrl = proxiedPreviewUrl.value
   if (!frameWindow || !previewUrl || !captureActive.value) return
+  const parent =
+    props.inspectionJob?.status === 'queued'
+      ? props.inspectionJob
+      : props.exportJob
+  if (parent?.captureProvider === 'headless') return
+  if (parent?.captureProvider === 'web' && !webLease) {
+    if (claiming) return
+    claiming = true
+    try {
+      const response = await fetch(
+        resolveGatewayEndpoint(`/api/v1/render/web/claim/${parent.id}`),
+        { method: 'POST' },
+      )
+      if (!response.ok) throw new Error(await response.text())
+      const value = (await response.json()) as {
+        job: CaptureJob | null
+        token: string
+      }
+      if (!value.job) {
+        setTimeout(() => {
+          void requestCapture()
+        }, 500)
+        return
+      }
+      if (captureJobId.value !== parent.id) return
+      webLease = { job: value.job, token: value.token }
+      webHeartbeat = setInterval(() => {
+        if (!webLease) return
+        const { job, token } = webLease
+        void fetch(
+          resolveGatewayEndpoint(`/api/v1/render/web/jobs/${job.id}/heartbeat`),
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-fastppt-web-capture': token,
+            },
+            body: JSON.stringify({
+              workerId: job.workerId,
+              leaseToken: job.leaseToken,
+              attempt: job.attempt,
+            }),
+          },
+        ).catch(() => undefined)
+      }, 3000)
+    } catch (cause) {
+      captureError.value = String(cause)
+      return
+    } finally {
+      claiming = false
+    }
+  }
   const snapshotVersion = negotiateSnapshotVersion(
     captureSnapshotVersions.value,
     props.exportJob?.snapshotVersions,
@@ -388,7 +480,7 @@ function requestCapture(): void {
           theme: captureTheme(),
           snapshotVersion,
         }
-  frameWindow.postMessage(message, new URL(previewUrl).origin)
+  postCaptureRequest(frameWindow, previewUrl, message)
 }
 
 function navigatePreview(direction: 'previous' | 'next'): void {
@@ -418,13 +510,21 @@ function requestPreviewPage(page: number): void {
   pageInput.value = String(target)
   sendPageToPreview(target)
 }
-const handlePageWheel = createPageWheelHandler((direction) => {
-  const page = pendingPage.value ?? currentPage.value ?? props.requestedPage ?? 1
-  const target = Math.max(1, Math.min(props.maxPage ?? page, page + direction))
-  if (target !== page) requestPreviewPage(target)
-}, () => Boolean(ready.value && props.maxPage))
+const handlePageWheel = createPageWheelHandler(
+  (direction) => {
+    const page =
+      pendingPage.value ?? currentPage.value ?? props.requestedPage ?? 1
+    const target = Math.max(
+      1,
+      Math.min(props.maxPage ?? page, page + direction),
+    )
+    if (target !== page) requestPreviewPage(target)
+  },
+  () => Boolean(ready.value && props.maxPage),
+)
 function handleBackgroundWheel(event: WheelEvent): void {
-  if (event.target instanceof Element && event.target.closest('.preview-stage')) return
+  if (event.target instanceof Element && event.target.closest('.preview-stage'))
+    return
   handlePageWheel(event)
 }
 
@@ -461,10 +561,18 @@ function handleCaptureMessage(event: MessageEvent<unknown>): void {
   ) {
     slideBounds.value = event.data.bounds
     const size = event.data.slideSize
-    if (size && size.width > 0 && size.height > 0 && Number.isFinite(size.width / size.height))
+    if (
+      size &&
+      size.width > 0 &&
+      size.height > 0 &&
+      Number.isFinite(size.width / size.height)
+    )
       slideAspect.value = size.width / size.height
     currentPage.value = event.data.page ?? undefined
-    if (pendingPage.value !== undefined && event.data.page !== pendingPage.value) {
+    if (
+      pendingPage.value !== undefined &&
+      event.data.page !== pendingPage.value
+    ) {
       sendPageToPreview(pendingPage.value)
       return
     }
@@ -475,8 +583,8 @@ function handleCaptureMessage(event: MessageEvent<unknown>): void {
   const frameWindow = captureFrame.value?.contentWindow
   if (!frameWindow || event.source !== frameWindow || !captureActive.value)
     return
-  if (!previewUrl || event.origin !== new URL(previewUrl).origin) return
-  if (!isSlidewaveCaptureMessage(event.data)) return
+  if (!previewUrl || !isCaptureMessageFromFrame(event, frameWindow, previewUrl))
+    return
   const message = event.data
   if (
     message.type === 'fastppt.slidewave.capture.ready' &&
@@ -484,7 +592,7 @@ function handleCaptureMessage(event: MessageEvent<unknown>): void {
   ) {
     captureSnapshotVersions.value = message.snapshotVersions ?? [1]
     captureConnected.value = true
-    requestCapture()
+    void requestCapture()
     return
   }
   if (!('requestId' in message) || message.requestId !== captureRequestId.value)
@@ -493,7 +601,7 @@ function handleCaptureMessage(event: MessageEvent<unknown>): void {
     capturedSlides.value = message.completed
     captureSlideCount.value = message.total
     const exportId = props.exportJob?.id
-    if (props.exportJob?.status === 'queued' && exportId)
+    if (!webLease && props.exportJob?.status === 'queued' && exportId)
       emit('captureProgress', {
         exportId,
         completed: message.completed,
@@ -501,26 +609,70 @@ function handleCaptureMessage(event: MessageEvent<unknown>): void {
       })
   } else if (message.type === 'fastppt.slidewave.capture.completed') {
     const exportId = props.exportJob?.id
-    if (props.exportJob?.status === 'queued' && exportId)
+    if (webLease)
+      void completeWebCapture({ snapshot: message.snapshot, images: [] }).catch(
+        (cause) => {
+          captureError.value = String(cause)
+        },
+      )
+    else if (props.exportJob?.status === 'queued' && exportId)
       emit('snapshot', { exportId, snapshot: message.snapshot })
     captureRequestId.value = undefined
   } else if (message.type === 'fastppt.slidewave.overflow.completed') {
     const inspectionId = props.inspectionJob?.id
-    if (props.inspectionJob?.status === 'queued' && inspectionId)
+    if (webLease)
+      void completeWebCapture({ inspection: message.result, images: [] }).catch(
+        (cause) => {
+          captureError.value = String(cause)
+        },
+      )
+    else if (props.inspectionJob?.status === 'queued' && inspectionId)
       emit('inspectionResult', { inspectionId, result: message.result })
     captureRequestId.value = undefined
   } else if (message.type === 'fastppt.slidewave.quality.completed') {
     const inspectionId = props.inspectionJob?.id
-    if (props.inspectionJob?.status === 'queued' && inspectionId)
+    if (webLease)
+      void completeWebCapture({ inspection: message.result, images: [] }).catch(
+        (cause) => {
+          captureError.value = String(cause)
+        },
+      )
+    else if (props.inspectionJob?.status === 'queued' && inspectionId)
       emit('inspectionResult', { inspectionId, result: message.result })
     captureRequestId.value = undefined
   } else if (message.type === 'fastppt.slidewave.capture.failed') {
     captureError.value = message.error
+    if (webLease) {
+      const { job, token } = webLease
+      void fetch(
+        resolveGatewayEndpoint(`/api/v1/render/web/jobs/${job.id}/fail`),
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-fastppt-web-capture': token,
+          },
+          body: JSON.stringify({
+            workerId: job.workerId,
+            leaseToken: job.leaseToken,
+            attempt: job.attempt,
+            message: message.error,
+          }),
+        },
+      ).catch(() => undefined)
+      if (webHeartbeat) clearInterval(webHeartbeat)
+      webHeartbeat = undefined
+      webLease = undefined
+    }
     captureRequestId.value = undefined
   }
 }
 
 watch(captureJobId, () => {
+  if (webHeartbeat) clearInterval(webHeartbeat)
+  webHeartbeat = undefined
+  webLease = undefined
+  claiming = false
   captureRequestId.value = undefined
   captureError.value = undefined
   captureConnected.value = false
@@ -530,7 +682,12 @@ watch(captureJobId, () => {
 })
 watch(currentPage, (page) => {
   selectingRegion.value = false
-  pageInput.value = pendingPage.value !== undefined ? String(pendingPage.value) : page ? String(page) : ''
+  pageInput.value =
+    pendingPage.value !== undefined
+      ? String(pendingPage.value)
+      : page
+        ? String(page)
+        : ''
 })
 watch(
   () => props.requestedPage,
@@ -568,6 +725,7 @@ onMounted(() => {
   window.addEventListener('fastppt-animation-preview', forwardAnimationPreview)
 })
 onUnmounted(() => {
+  if (webHeartbeat) clearInterval(webHeartbeat)
   window.removeEventListener('message', handleCaptureMessage)
   window.removeEventListener(
     'fastppt-animation-preview',
@@ -667,11 +825,9 @@ onUnmounted(() => {
               <DisclosureTrigger>导出选项</DisclosureTrigger>
               <Field>
                 导出策略<SelectField v-model="exportPolicy">
-                  <SelectOption value="editable"
-                  >
+                  <SelectOption value="editable">
                     可编辑优先（允许报告内降级）
-                  </SelectOption
-                  >
+                  </SelectOption>
                   <SelectOption value="strict-editable">
                     严格可编辑（保留原生结构，拒绝图片降级）
                   </SelectOption>
@@ -734,7 +890,11 @@ onUnmounted(() => {
         @keydown="handlePreviewKey"
         @wheel="handleBackgroundWheel"
       >
-        <Box v-if="ready" class="preview-stage" :style="{ '--preview-aspect': slideAspect }">
+        <Box
+          v-if="ready"
+          class="preview-stage"
+          :style="{ '--preview-aspect': slideAspect }"
+        >
           <Frame
             :key="`${state?.previewUrl}-${frameRevision}`"
             ref="frame"
@@ -781,9 +941,7 @@ onUnmounted(() => {
         <Box v-if="!ready" class="slide-placeholder">
           <Text class="slide-kicker">FASTPPT / SLIDEV</Text>
           <Heading as="h2">
-            {{
-              loading ? '正在启动预览…' : '预览尚未运行'
-            }}
+            {{ loading ? '正在启动预览…' : '预览尚未运行' }}
           </Heading>
           <Text as="p">{{ statusMessage }}</Text>
           <Button
@@ -858,9 +1016,7 @@ onUnmounted(() => {
             }}<Text v-if="issue.slide"> · 第 {{ issue.slide }} 页</Text> ·
             {{ issue.message }}
             <Text v-if="issue.suggestedFix" as="small">
-              {{
-                issue.suggestedFix
-              }}
+              {{ issue.suggestedFix }}
             </Text>
             <Text v-if="issue.exception" as="small">
               已批准例外：{{ issue.exception.reason }}
@@ -970,11 +1126,9 @@ onUnmounted(() => {
               :key="`${warning.code}-${warning.message}`"
             >
               {{ warning.message }}
-              <Text v-if="warning.count > 1" as="strong"
-              >
+              <Text v-if="warning.count > 1" as="strong">
                 ×{{ warning.count }}
-              </Text
-              >
+              </Text>
             </ListItem>
           </List>
         </Disclosure>

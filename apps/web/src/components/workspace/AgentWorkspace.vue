@@ -47,7 +47,8 @@ import type {
 } from '@fastppt/protocol'
 import type { DeepReadonly } from 'vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+  readOnly?: boolean
   mode: 'chat' | 'files'
   selectedFile: FileContent | undefined
   draft: string
@@ -69,7 +70,7 @@ const props = defineProps<{
   harness: HarnessKind
   sendDisabledReason: string | undefined
   agentError: string | undefined
-}>()
+}>(), {readOnly:false})
 
 const emit = defineEmits<{
   updateDraft: [content: string]
@@ -260,7 +261,7 @@ function approvalReason(approval: ApprovalRequest): string {
           variant="primary"
           class="empty-create"
           type="button"
-          @click="emit('createSession')"
+          :disabled="Boolean(sendDisabledReason)" @click="emit('createSession')"
         >
           开始新会话
         </Button>
@@ -495,7 +496,7 @@ function approvalReason(approval: ApprovalRequest): string {
               <TextField
                 type="file"
                 accept="image/png,image/jpeg,image/gif,image/webp"
-                :disabled="attaching || attachments.length >= 4"
+                :disabled="Boolean(sendDisabledReason) || attaching || attachments.length >= 4"
                 @change="attachImage"
               />
               {{ attaching ? '上传中…' : '添加图片' }}
@@ -525,6 +526,7 @@ function approvalReason(approval: ApprovalRequest): string {
     <MarkdownEditor
       v-else-if="selectedFile"
       :key="selectedFile.path"
+      :read-only="readOnly"
       :path="selectedFile.path"
       :content="draft"
       :dirty="dirty"

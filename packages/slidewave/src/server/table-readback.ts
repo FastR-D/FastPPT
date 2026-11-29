@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { parseXml, PRESENTATION_NS } from './slide-xml.js'
+import { parseXml, PRESENTATION_NS } from '../core/slide-xml.js'
 import type {
   HtmlDeckSnapshot,
   HtmlObjectRenderReport,

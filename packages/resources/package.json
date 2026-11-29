@@ -8,7 +8,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.tests.json --noEmit",
     "test": "vitest run",
-    "scan": "python3 scripts/scan.py"
+    "scan": "python3 scripts/scan.py",
+    "extract:images": "python3 scripts/extract-base64-images.py",
+    "test:extract-images": "python3 -m unittest discover -s tests -p test_extract_base64_images.py"
   },
   "devDependencies": { "@types/node": "catalog:", "typescript": "catalog:", "vitest": "catalog:" }
 }

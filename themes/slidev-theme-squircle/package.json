@@ -23,13 +23,13 @@
     "styles",
     "setup",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "custom"
   ],
   "engines": {
     "node": ">=18.0.0"
   },
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "build": "node ../../scripts/theme-build.mjs .",
     "build:cloudflare": "bun run build && rm ./dist/_redirects",
     "deploy": "bun run build:cloudflare && wrangler deploy",

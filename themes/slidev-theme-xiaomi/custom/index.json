@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "product-comparison",
+      "title": "产品能力双栏对比",
+      "description": "沿用 two-col 的 45/55 分栏与细灰分隔线，组织体验问题和能力证据。",
+      "tags": ["comparison", "对比", "产品", "product", "能力"],
+      "kind": "layout",
+      "density": "balanced",
+      "layout": "two-col",
+      "file": "pages/product-comparison.md",
+      "assets": [],
+      "source": "FastPPT xiaomi theme / original composition",
+      "license": "MIT"
+    },
+    {
+      "id": "three-metrics",
+      "title": "三项关键指标",
+      "description": "沿用 metrics 深色底与小米橙，以三项指标支撑一条产品结论；数值必须替换。",
+      "tags": ["metrics", "数据", "指标", "三项", "product"],
+      "kind": "layout",
+      "density": "balanced",
+      "layout": "metrics",
+      "file": "pages/three-metrics.md",
+      "assets": [],
+      "source": "FastPPT xiaomi theme / original composition",
+      "license": "MIT"
+    }
+  ]
+}

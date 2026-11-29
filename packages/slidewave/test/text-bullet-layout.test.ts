@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { HtmlDeckSnapshotSchema } from '../src/snapshot.js'
 import { htmlDeckToPresentation } from '../src/slidev/render.js'
-import { parseXml } from '../src/server/slide-xml.js'
+import { parseXml } from '../src/core/slide-xml.js'
 
 it('writes aligned and nonnegative bullets as one native shape with source indents and authored breaks', async () => {
   const style = { fontFamily: 'Liberation Mono', fontSizePx: 20, fontWeight: 400, fontStyle: 'normal', lineHeightPx: 30, letterSpacingPx: 0, color: { hex: '112233', alpha: 1 }, align: 'left', decoration: [], direction: 'ltr' }

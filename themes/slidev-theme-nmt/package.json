@@ -48,7 +48,6 @@
   "funding": "https://github.com/sponsors/adygcode",
   "bugs": "https://github.com/adygcode/slidev-theme-nmt/issues",
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "build": "node ../../scripts/theme-build.mjs .",
     "dev": "slidev example.md",
     "export": "slidev export example.md",

@@ -125,26 +125,29 @@ function selectorFor(element: HTMLElement): string {
 function inspectOverflow(
   request: SlidewaveOverflowRequest,
 ): SlidewaveOverflowResult {
-  const pages = [...document.querySelectorAll<HTMLElement>('.slidev-page')]
+  const overview = document.querySelectorAll<HTMLElement>(SLIDEV_OVERVIEW_ROOT_SELECTOR)
+  const pages = [...(overview.length ? overview : document.querySelectorAll<HTMLElement>('.slidev-page'))]
   const root = pages[request.slide - 1]
   if (!root) throw new Error(`Slide ${request.slide} did not render.`)
   const rootRect = root.getBoundingClientRect()
+  const scaleX=rootRect.width/root.offsetWidth||1,scaleY=rootRect.height/root.offsetHeight||1
   const elements = [root, ...root.querySelectorAll<HTMLElement>('*')].flatMap(
     (element) => {
       const rect = element.getBoundingClientRect()
+      const style=getComputedStyle(element)
       const overflow = {
-        top: Math.max(0, rootRect.top - rect.top),
+        top: Math.max(0, (rootRect.top - rect.top)/scaleY),
         right: Math.max(
           0,
-          rect.right - rootRect.right,
+          (rect.right - rootRect.right)/scaleX,
           element.scrollWidth - element.clientWidth,
         ),
         bottom: Math.max(
           0,
-          rect.bottom - rootRect.bottom,
-          element.scrollHeight - element.clientHeight,
+          (rect.bottom - rootRect.bottom)/scaleY,
+          style.overflowY==='visible'?0:element.scrollHeight - element.clientHeight,
         ),
-        left: Math.max(0, rootRect.left - rect.left),
+        left: Math.max(0, (rootRect.left - rect.left)/scaleX),
       }
       if (!Object.values(overflow).some((value) => value > 0.5)) return []
       const text = element.textContent
@@ -174,7 +177,7 @@ function inspectOverflow(
     overflow: elements.length > 0,
     slide: request.slide,
     slideCount: pages.length,
-    viewport: { width: rootRect.width, height: rootRect.height },
+    viewport: { width: root.offsetWidth, height: root.offsetHeight },
     overflowBy,
     elements,
   }
@@ -200,10 +203,12 @@ function renderedLineCount(element: HTMLElement): number {
 function inspectQuality(
   request: SlidewaveQualityRequest,
 ): SlidewaveQualityResult {
-  const pages = [...document.querySelectorAll<HTMLElement>('.slidev-page')]
+  const overview = document.querySelectorAll<HTMLElement>(SLIDEV_OVERVIEW_ROOT_SELECTOR)
+  const pages = [...(overview.length ? overview : document.querySelectorAll<HTMLElement>('.slidev-page'))]
   const root = pages[request.slide - 1]
   if (!root) throw new Error(`Slide ${request.slide} did not render.`)
   const rootRect = root.getBoundingClientRect()
+  const scaleX=rootRect.width/root.offsetWidth||1,scaleY=rootRect.height/root.offsetHeight||1
   const issues: SlidewaveQualityResult['issues'] = []
   const candidates = [...root.querySelectorAll<HTMLElement>('h1,h2,h3,p,li,blockquote,[data-fastppt-role]')]
   for (const element of candidates) {
@@ -213,18 +218,18 @@ function inspectQuality(
     const rect = element.getBoundingClientRect()
     const selector = selectorFor(element)
     const box = {
-      x: rect.x - rootRect.x,
-      y: rect.y - rootRect.y,
-      width: rect.width,
-      height: rect.height,
+      x: (rect.x - rootRect.x)/scaleX,
+      y: (rect.y - rootRect.y)/scaleY,
+      width: rect.width/scaleX,
+      height: rect.height/scaleY,
     }
     const naturalWidth = measureTextAdvance(text, style)
-    if (rect.width > 0 && naturalWidth > rect.width * 1.8)
+    if (rect.width > 0 && naturalWidth > rect.width/scaleX * 1.8)
       issues.push({
         layer: 'pretext', severity: 'warning', code: 'TEXT_NATURAL_WIDTH_RISK',
         message: 'Text requires aggressive wrapping for the available width.',
         slide: request.slide, selector, box,
-        metric: { actual: naturalWidth, expected: rect.width * 1.8, unit: 'px' },
+        metric: { actual: naturalWidth, expected: rect.width/scaleX * 1.8, unit: 'px' },
         suggestedFix: 'Shorten the copy, widen the text box, or reduce font size.',
       })
     const role = element.dataset.fastpptRole ?? (element.matches('h1,h2') ? 'title' : 'body')
@@ -239,7 +244,7 @@ function inspectQuality(
         metric: { actual: lineCount, expected: maxLines, unit: 'lines' },
         suggestedFix: 'Reduce copy or choose a layout with more text capacity.',
       })
-    if (element.scrollWidth > element.clientWidth + 0.5 || element.scrollHeight > element.clientHeight + 0.5)
+    if (element.scrollWidth > element.clientWidth + 1 || (style.overflowY!=='visible'&&element.scrollHeight > element.clientHeight + 1))
       issues.push({
         layer: 'geometry', severity: 'error', code: 'TEXT_CLIPPED',
         message: 'Rendered text is clipped by its container.', slide: request.slide,
@@ -266,7 +271,7 @@ function inspectQuality(
         layer: 'geometry', severity: 'error', code: 'ELEMENT_OUT_OF_BOUNDS',
         message: 'An element extends beyond the slide canvas.', slide: request.slide,
         selector: selectorFor(element),
-        box: { x: rect.x - rootRect.x, y: rect.y - rootRect.y, width: rect.width, height: rect.height },
+        box: { x: (rect.x - rootRect.x)/scaleX, y: (rect.y - rootRect.y)/scaleY, width: rect.width/scaleX, height: rect.height/scaleY },
         suggestedFix: 'Move or resize the element inside the slide bounds.',
       })
   }
@@ -303,7 +308,12 @@ async function waitForOverview(): Promise<void> {
       renderedPageCount === stablePageCount
     ) {
       stableChecks += 1
-      if (stableChecks >= 20) return
+      if (stableChecks >= 20) {
+        await document.fonts.ready
+        await Promise.all(pages.flatMap(page=>[...page.querySelectorAll('img')]).map(async image=>{await image.decode();if(!image.naturalWidth)throw new Error(`Image failed to decode: ${image.currentSrc}`)}))
+        while(document.querySelector('[data-fastppt-ready="false"], [aria-busy="true"]')){if(Date.now()>=deadline)throw new Error('Asynchronous component did not become ready');await new Promise<void>(resolve=>setTimeout(resolve,50))}
+        return
+      }
     } else {
       stablePageCount = renderedPageCount
       stableChecks = 0

@@ -143,10 +143,15 @@ export async function resolveResourcesRoot(): Promise<string> {
 }
 
 export class ResourceLibrary {
-  readonly #root: Promise<string>
+  readonly #resolveRoot: () => Promise<string>
+  #resolvedRoot: Promise<string> | undefined
+  get #root() { return this.#resolvedRoot ??= this.#resolveRoot() }
   #entries: Promise<LayoutResource[]> | undefined
   #signature = ''
-  constructor(root?: string) { this.#root = root ? Promise.resolve(root) : resolveResourcesRoot() }
+  constructor(root?: string) {
+    const configuredRoot = root ?? process.env.FASTPPT_RESOURCES_ROOT
+    this.#resolveRoot = () => configuredRoot ? Promise.resolve(resolve(configuredRoot)) : resolveResourcesRoot()
+  }
   async entries(): Promise<LayoutResource[]> {
     const root = await this.#root
     const signature = (await Promise.all(['index.json', 'render-audit.json'].map(async name => {

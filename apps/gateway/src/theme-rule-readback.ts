@@ -54,6 +54,19 @@ export async function evaluateExportReadback(
     ...(slide.fixedObjects ? { fixedObjects: slide.fixedObjects } : {}),
   }))
   const issues = evaluateThemeRules({ document, slides, phase: 'readback' })
+  // HTML captures without native layout definitions share the writer's generic
+  // layout. Its internal name cannot verify a Slidev layout allowlist, so keep
+  // that finding visible without preventing an otherwise valid PPTX download.
+  for (const issue of issues)
+    if (
+      issue.code === 'THEME_RULE_LAYOUT_NOT_ALLOWED' &&
+      issue.severity === 'error' &&
+      slides.some(
+        (slide) =>
+          slide.index === issue.slide && slide.layout === 'FASTPPT_MASTER',
+      )
+    )
+      issue.severity = 'warning'
   const render = renderInput
     ? await verifyPptxRenderEvidence({
         ...renderInput,

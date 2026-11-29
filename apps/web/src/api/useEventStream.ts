@@ -2,7 +2,7 @@ import { ServerEventSchema } from '@fastppt/protocol'
 import { readonly, shallowRef } from 'vue'
 import { z } from 'zod'
 
-import { resolveGatewayUrl } from './useGatewayClient.js'
+import { resolveGatewayEndpoint } from './useGatewayClient.js'
 
 import type { ServerEvent } from '@fastppt/protocol'
 
@@ -50,7 +50,7 @@ export function useEventStream(options: EventStreamOptions) {
     stopped = false
     if (socket && socket.readyState <= WebSocket.OPEN) return
     status.value = 'connecting'
-    const eventUrl = new URL('/api/v1/events', resolveGatewayUrl())
+    const eventUrl = resolveGatewayEndpoint('/api/v1/events')
     eventUrl.protocol = eventUrl.protocol === 'https:' ? 'wss:' : 'ws:'
     socket = new WebSocket(eventUrl)
     socket.addEventListener('open', () => {

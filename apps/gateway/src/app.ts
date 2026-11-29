@@ -1,7 +1,13 @@
+import { ClientHarnessAdapter } from './harness-client.js'
+import { registerRenderService } from './render-service.js'
+import { CaptureError } from './capture-jobs.js'
+import { captureDependenciesDigest, captureFontDependenciesDigest } from './capture-input.js'
 import { registerAnimationRoutes } from './animations.js'
 import { ANIMATION_AUTHORING_GUIDANCE } from '@fastppt/animations'
 import { registerResourceRoutes } from './resources.js'
 import { RESOURCE_AUTHORING_GUIDANCE } from '@fastppt/resources'
+import { THEME_CUSTOM_AUTHORING_GUIDANCE } from '@fastppt/theme-registry'
+import { registerThemeCustomRoutes } from './theme-custom.js'
 import { PALETTE_AUTHORING_GUIDANCE } from '@fastppt/palettes'
 import { registerPaletteRoutes } from './palettes.js'
 import { withThemeAnchors } from './theme-anchors.js'
@@ -54,8 +60,8 @@ import { listCollections, searchIcons } from '@fastppt/icons'
 import { resolveFastPptMcpCliEntry } from '@fastppt/fastppt-mcp'
 import { runThemeExtraction } from '@fastppt/fastppt-mcp'
 import { ManagedSkillInstaller, McpConfigManager } from '@fastppt/fastppt-skill'
-import { ClaudeAdapter, ClaudeAdapterError } from '@fastppt/harness-claude'
-import { CodexAdapter, RpcError } from '@fastppt/harness-codex'
+import { ClaudeAdapterError } from '@fastppt/harness-claude'
+import { RpcError } from '@fastppt/harness-codex'
 import {
   createLoggerOptions,
   formatAccessLine,
@@ -191,6 +197,10 @@ export interface GatewayOptions {
   mcpServerEntry?: string
   mcpRuntimeArgs?: readonly string[]
   slidevRunnerPath?: string
+  renderControlPath?: string
+  renderOnly?: boolean
+  ensureHeadlessWorker?: () => Promise<void>
+  temporaryRuntime?: boolean
 }
 
 type ComponentHealth = z.infer<typeof ComponentHealthSchema>
@@ -569,6 +579,8 @@ export async function createGateway(
   // compact access-log line per request, e.g.
   //   GET /api/v1/workspace/files 200 12.5ms
   app.addHook('onResponse', (request, reply, done) => {
+    if(reply.statusCode<400&&(request.url==='/api/v1/decks'||/^\/api\/v1\/decks\/[^/]+\/(?:render-binding|preview\/start)$/.test(request.url))){done();return}
+    if(reply.statusCode<400&&(/^\/api\/v1\/(?:runtime\/capabilities|render\/claim|render\/workers\/[^/]+\/heartbeat|render\/jobs\/[^/]+(?:\/heartbeat)?|runtime\/leases\/[^/]+)$/.test(request.url)||(request.method==='GET'&&/^\/api\/v1\/(?:exports|inspections)\/[^/]+$/.test(request.url)))){done();return}
     if (reply.statusCode < 400 && PROXIED_SLIDEV_PATH.test(request.url)) {
       done()
       return
@@ -619,6 +631,7 @@ export async function createGateway(
     workspaceRoot: config.workspaceRoot,
     intervalMs: config.cleanupIntervalMs ?? 3_600_000,
     maxAgeMs: config.cleanupMaxAgeMs ?? 7 * 24 * 3_600_000,
+    renderMaxBytes:config.renderCacheMaxBytes??2*1024*1024*1024,
     onError: (error) => app.log.warn({ error }, 'FastPPT state cleanup failed'),
   })
   await stateCleanup.sweep()
@@ -632,6 +645,8 @@ export async function createGateway(
   const runtimeDirectory = join(config.workspaceRoot, '.fastppt', 'runtime')
   const runtimeFile = join(runtimeDirectory, 'gateway.json')
   const runtimeNonce = randomUUID()
+  const runtimeStartedAt = new Date().toISOString()
+  const renderSecret = randomUUID() + randomUUID()
   await mkdir(runtimeDirectory, { recursive: true, mode: 0o700 })
   await chmod(runtimeDirectory, 0o700)
   const runtimeTemporary = `${runtimeFile}.${runtimeNonce}.tmp`
@@ -640,31 +655,34 @@ export async function createGateway(
     `${JSON.stringify({
       version: 1,
       nonce: runtimeNonce,
+      instanceId: runtimeNonce,
+      workspaceId,
+      renderToken: renderSecret,
+      temporary: options.temporaryRuntime ?? false,
       url: `http://${config.host}:${config.port}`,
       pid: process.pid,
-      startedAt: new Date().toISOString(),
+      startedAt: runtimeStartedAt,
       delegationTimeoutMs: config.exportTimeoutMs,
     })}\n`,
     { mode: 0o600 },
   )
   await rename(runtimeTemporary, runtimeFile)
-  const onHarnessLog = (log: {
-    harness: 'claude' | 'codex'
-    stream: 'stderr'
-    output: string
-    sessionId?: string
-    runId?: string
-  }): void => {
-    app.log.info(
-      { workspaceId, ...log, output: redactSensitiveText(log.output) },
-      'Harness process output',
-    )
-  }
+  app.addHook('onListen', async () => {
+    const address = app.server.address()
+    if (address && typeof address === 'object') {
+      const runtime = JSON.parse(await readFile(runtimeFile, 'utf8')) as Record<string, unknown>
+      if (runtime.instanceId === runtimeNonce) {
+        runtime.url = `http://127.0.0.1:${address.port}`
+        await writeFile(runtimeTemporary, JSON.stringify(runtime), { mode: 0o600 })
+        await rename(runtimeTemporary, runtimeFile)
+      }
+    }
+  })
   const harnesses: Record<'claude' | 'codex', HarnessAdapter> = {
     claude:
-      options.harnesses?.claude ?? new ClaudeAdapter({ onLog: onHarnessLog }),
+      options.harnesses?.claude ?? new ClientHarnessAdapter('claude'),
     codex:
-      options.harnesses?.codex ?? new CodexAdapter({ onLog: onHarnessLog }),
+      options.harnesses?.codex ?? new ClientHarnessAdapter('codex'),
   }
   const approvalHarnesses = new Map<string, HarnessAdapter>()
   const approvalRuns = new Map<string, string>()
@@ -691,7 +709,7 @@ export async function createGateway(
       enabled: true,
     })
   let skillInstaller = createSkillInstaller(themeRegistry)
-  let skillReport = await skillInstaller.reconcile({ cleanStale: true, unloadThemes: true })
+  let skillReport = options.renderOnly ? {dryRun:false,enabled:false,registryVersion:themeRegistry.version,statuses:[],staleManagedDirectories:[],cleanedStaleDirectories:[],unloadedThemeDirectories:[]} : await skillInstaller.reconcile({ cleanStale: true, unloadThemes: true })
   database.recordManagedInstallations(skillReport.statuses)
   const themeStateLock = new AsyncReadWriteLock()
   app.log.info(
@@ -779,7 +797,7 @@ export async function createGateway(
     serverEntry: options.mcpServerEntry ?? resolveFastPptMcpCliEntry(),
     runtimeArgs: options.mcpRuntimeArgs ?? process.execArgv,
   })
-  const mcpStatuses = await mcpConfigManager.reconcile()
+  const mcpStatuses = options.renderOnly ? [] : await mcpConfigManager.reconcile()
   app.log.info(
     { workspaceId, installations: mcpStatuses },
     'FastPPT MCP configuration reconciled',
@@ -833,11 +851,22 @@ export async function createGateway(
       { exports: recoveredExports.map((job) => job.id) },
       'Recovered interrupted export jobs as failed',
     )
+  async function renderInputBinding(deckId:string, profileDigest:string|null, optionsDigest:string) {
+      const deck = await resolveDeck(deckId)
+      let theme = deck.themeId ? themeRegistry.resolve(deck.themeId) : undefined
+      if(theme && await themeContentDigest(theme.packageRoot)!==theme.contentDigest){await reloadThemeRegistry();theme=themeRegistry.resolve(deck.themeId!)}
+      return {
+        revision: deck.revision, themeDigest: theme ? await themeContentDigest(theme.packageRoot) : null,
+        masterDigest: await lockedMasterDigest(deckId), themeRuleDigest: theme?.machineRulesDigest ?? null,
+        profileDigest, optionsDigest, dependenciesDigest: createHash('sha256').update(await captureDependenciesDigest(config.workspaceRoot, deck.entryFile)).update(await captureFontDependenciesDigest()).digest('hex'),
+      }
+    }
   const exportManager = new ExportJobManager({
     outputRoot: exportRoot,
     ...(options.exporter ? { exporter: options.exporter } : {}),
     captureTimeoutMs: config.exportTimeoutMs,
     async verifyRuleContext(job, exportOptions) {
+      if(job.captureBinding&&JSON.stringify(await renderInputBinding(job.deckId,job.captureBinding.profileDigest,job.captureBinding.optionsDigest))!==JSON.stringify(job.captureBinding))throw new Error('Export capture inputs changed; render and export the current deck again')
       const binding = job.themeRules?.binding
       if (!binding) return
       const deck = await resolveDeck(job.deckId)
@@ -853,8 +882,8 @@ export async function createGateway(
       database.recordExportJob(job, join(exportRoot, job.id, job.outputName))
       eventHub.publish(`export:${job.id}`, 'export.updated', job)
       eventHub.publish(`deck:${job.deckId}`, 'export.updated', job)
-      if (job.status === 'queued' && job.phase === 'awaiting-browser-capture')
-        eventHub.publish('browser-delegation', 'export.capture.requested', job)
+      if (job.captureProvider !== 'headless' && job.status === 'queued' && job.phase === 'awaiting-browser-capture')
+        eventHub.publish(job.captureProvider==='web'?'render-delegation':'browser-delegation', 'export.capture.requested', job)
       app.log.info(
         {
           exportId: job.id,
@@ -877,14 +906,53 @@ export async function createGateway(
         'inspection.updated',
         job,
       )
-      if (job.status === 'queued')
+      if (job.captureProvider !== 'headless' && job.status === 'queued')
         eventHub.publish(
-          'browser-delegation',
+          job.captureProvider==='web'?'render-delegation':'browser-delegation',
           'inspection.capture.requested',
           job,
         )
     },
   })
+  const preparedRenderInputs=new Map<string,string>()
+  const preparingRenders=new Map<string,Promise<{slideCount:number;previewUrl:string;theme:'academy'|'landing'|'auto'}>>()
+  async function prepareRenderDeck(deckId:string){
+    while(preparingRenders.has(deckId))await preparingRenders.get(deckId)
+    const operation=(async()=>{
+      const deck=await resolveDeck(deckId)
+      const binding=await renderInputBinding(deckId,null,'')
+      const signature=JSON.stringify(binding)
+      const previous=preparedRenderInputs.get(deckId)
+      const action=previous&&previous!==signature&&slidevHost.getState(deckId).status==='ready'?'restart':'start'
+      const response=await app.inject({method:'POST',url:`/api/v1/decks/${deckId}/preview/${action}`,payload:{}})
+      if(response.statusCode>=400){const payload=response.json<{error?:{code?:string;message?:string}}>();throw new CaptureError(payload.error?.code??'RENDER_PREPARE_FAILED',payload.error?.message??response.body,true)}
+      const state=SlidevProcessStateSchema.parse(response.json())
+      const file=await workspaceFiles.readTextFile(deck.entryFile)
+      const address=app.server.address()
+      const origin=address&&typeof address==='object'?`http://127.0.0.1:${address.port}`:`http://127.0.0.1:${config.port}`
+      preparedRenderInputs.set(deckId,signature)
+      return{slideCount:parseSlidevDocument(file.content).length,previewUrl:`${origin}${process.env.FASTPPT_PREVIEW_PREFIX ?? ""}/api/v1/preview/p${state.port}/`,theme:deck.themeId==='slidev-theme-academy'?'academy' as const:deck.themeId==='slidev-theme-landing'?'landing' as const:'auto' as const}
+    })()
+    preparingRenders.set(deckId,operation)
+    try{return await operation}finally{preparingRenders.delete(deckId)}
+  }
+  const renderService = registerRenderService(app, {
+    ...(options.ensureHeadlessWorker ? {ensureHeadlessWorker:options.ensureHeadlessWorker} : {}),
+    root: config.workspaceRoot, workspaceId, instanceId: runtimeNonce,
+    startedAt: runtimeStartedAt, secret: renderSecret, temporary: options.temporaryRuntime ?? false,
+    activeBusiness: () => exportManager.activeCount() + inspectionManager.pending().length + runLimiter.active('codex') + runLimiter.active('claude'),
+    onIdle: () => { void app.close() },
+    onArtifactCreated:()=>{void stateCleanup.sweep().catch(cause=>app.log.warn({error:cause},'Render cache cleanup failed'))},
+    cancelParent(job) {
+      if (!job.parentJobId) return
+      if (job.kind === 'export'){const parent=exportManager.get(job.parentJobId);if(parent&&['queued','running'].includes(parent.status))exportManager.cancel(job.parentJobId)}
+      else inspectionManager.fail(job.parentJobId, job.error?.message ?? 'Capture cancelled')
+    },
+    binding:renderInputBinding,
+    prepare:prepareRenderDeck,
+  })
+  app.get('/api/v1/render/control', (_request, reply) => reply.type('text/html').send('<!doctype html><html><meta charset="utf-8"><title>FastPPT capture</title><style>html,body{margin:0;width:100%;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe id="capture"></iframe><script type="module" src="/api/v1/render/control.js"></script></html>'))
+  app.get('/api/v1/render/control.js', async (_request, reply) => reply.type('text/javascript').send(await readFile(options.renderControlPath ?? fileURLToPath(new URL('../../../packages/render-worker/dist/control.js', import.meta.url)), 'utf8')))
   const startedAt = new Date().toISOString()
   const workspace: WorkspaceInfo = WorkspaceInfoSchema.parse({
     id: workspaceId,
@@ -967,7 +1035,7 @@ export async function createGateway(
     const incomingUrl = new URL(request.raw.url ?? '/', 'http://gateway')
     return await proxySlidevResponse(
       port,
-      `${incomingUrl.pathname}${incomingUrl.search}`,
+      `${process.env.FASTPPT_PREVIEW_PREFIX ?? ""}${incomingUrl.pathname}${incomingUrl.search}`,
       request,
       reply,
     )
@@ -992,7 +1060,7 @@ export async function createGateway(
       return
     }
     const upstream = new WebSocket(
-      `ws://127.0.0.1:${String(port)}${request.raw.url ?? '/'}`,
+      `ws://127.0.0.1:${String(port)}${process.env.FASTPPT_PREVIEW_PREFIX ?? ""}${request.raw.url ?? '/'}`,
       resolveSlidevWebSocketProtocol(socket.protocol),
     )
     const pendingMessages: Array<{
@@ -1073,6 +1141,13 @@ export async function createGateway(
   }
   app.get('/*', proxySlidevRootResource)
   app.post('/@server-reactive/*', proxySlidevRootResource)
+  app.route({method:['GET','POST'],url:'/api/v1/preview-root/:portSegment/*',handler:async(request,reply)=>{
+    const {portSegment}=z.object({portSegment:z.string().regex(/^p\d+$/)}).parse(request.params)
+    const incoming=new URL(request.raw.url??'/','http://gateway')
+    const path=incoming.pathname.slice(`/api/v1/preview-root/${portSegment}`.length)
+    if(!path.startsWith('/__slidev/')&&!path.startsWith('/@server-reactive/'))return reply.code(404).send()
+    return proxySlidevResponse(Number(portSegment.slice(1)),path+incoming.search,request,reply)
+  }})
   const listDecks = async (): Promise<DeckSummary[]> => {
     const sampleDirectory = join(workspace.root, 'theme-samples')
     const samplePaths = await readdir(sampleDirectory, {
@@ -1473,13 +1548,15 @@ export async function createGateway(
   }
 
   app.addHook('onRequest', async (request, reply) => {
+    if(request.headers['x-fastppt-runtime-instance']&&request.headers['x-fastppt-runtime-instance']!==runtimeNonce)return reply.code(409).send({error:{code:'RUNTIME_INSTANCE_CHANGED',message:'Gateway instance changed; no task was accepted',retryable:true}})
     const origin = request.headers.origin
     // Script-free resource iframes have opaque origins. Their local webfonts
     // need CORS, so allow only immutable font reads from that sandbox origin.
     const sandboxFont = origin === 'null' && (request.method === 'GET' || request.method === 'HEAD')
       && (/^\/api\/v1\/resources\/assets\/[a-f0-9]+\.woff2(?:\?|$)/.test(request.url) || /^\/api\/v1\/animations\/runtime\.js(?:\?|$)/.test(request.url))
     if (sandboxFont) return
-    if (!origin || config.allowedWebOrigins.includes(origin)) return
+    const address = app.server.address()
+    if (!origin || config.allowedWebOrigins.includes(origin) || (address && typeof address === 'object' && origin === `http://127.0.0.1:${address.port}`)) return
     request.log.warn({ origin }, 'Rejected browser origin')
     const body: ApiErrorBody = {
       error: {
@@ -1494,17 +1571,19 @@ export async function createGateway(
 
   await app.register(cors, {
     origin(origin, callback) {
-      if (!origin || config.allowedWebOrigins.includes(origin)) {
+      const address = app.server.address()
+      if (!origin || config.allowedWebOrigins.includes(origin) || (address && typeof address === 'object' && origin === `http://127.0.0.1:${address.port}`)) {
         callback(null, true)
         return
       }
       callback(null, false)
     },
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['content-type'],
+    allowedHeaders: ['content-type','x-fastppt-web-capture'],
   })
 
   app.setErrorHandler((error, request, reply) => {
+    if(error instanceof CaptureError){void reply.code(error.statusCode).send({error:{code:error.code,message:error.message,retryable:error.retryable,requestId:request.id}});return}
     if (error instanceof WorkspaceError) {
       const body: ApiErrorBody = {
         error: {
@@ -1831,8 +1910,10 @@ export async function createGateway(
       ...(recentSession?.success ? { recentSession: recentSession.data } : {}),
       ...(recentTheme ? { recentTheme } : {}),
       pendingApprovals,
-      pendingBrowserExports: exportManager.pendingBrowserCapture(),
-      pendingBrowserInspections: inspectionManager.pending(),
+      pendingBrowserExports: exportManager.pendingBrowserCapture().filter(job => !job.captureProvider||job.captureProvider==='legacy-web'),
+      pendingBrowserInspections: inspectionManager.pending().filter(job => !job.captureProvider||job.captureProvider==='legacy-web'),
+      pendingWebExports: exportManager.pendingBrowserCapture().filter(job => job.captureProvider==='web'),
+      pendingWebInspections: inspectionManager.pending().filter(job => job.captureProvider==='web'),
     })
   })
 
@@ -2122,10 +2203,9 @@ export async function createGateway(
             'HARNESS_SKILLS_UNSUPPORTED',
             { harness, capabilities },
           )
-        const skillStatus = await installerSnapshot.ensureTheme(
-          harness,
-          registeredTheme.manifest.id,
-        )
+        const skillStatus = adapter instanceof ClientHarnessAdapter
+          ? await adapter.themeSkills(registeredTheme.manifest.id, registeredTheme.manifest.skill)
+          : await installerSnapshot.ensureTheme(harness, registeredTheme.manifest.id)
         if (!skillStatus.available)
           throw new RpcError(
             'The required managed FastPPT Skills are not available',
@@ -2134,9 +2214,9 @@ export async function createGateway(
           )
         const pageEditSkill =
           sessionProfile?.profile.conversationMode === 'edit-page'
-            ? (await installerSnapshot.inspect(harness)).find(
-                (status) => status.skillId === 'fastppt-page-edit',
-              )
+            ? adapter instanceof ClientHarnessAdapter
+              ? await adapter.skillStatus('fastppt-page-edit', '0.1.0')
+              : (await installerSnapshot.inspect(harness)).find((status) => status.skillId === 'fastppt-page-edit')
             : undefined
         if (pageEditSkill && pageEditSkill.state !== 'installed')
           throw new RpcError(
@@ -2153,7 +2233,7 @@ export async function createGateway(
         const eventStream = adapter.sendMessage({
           sessionId,
           cwd: workspace.root,
-          content: `${RESOURCE_AUTHORING_GUIDANCE}\n\n${ANIMATION_AUTHORING_GUIDANCE}\n\n${PALETTE_AUTHORING_GUIDANCE}\n\n${sessionProfile ? sessionBrief(sessionProfile.profile) + '\n\n' : ''}${targetPageContext}${input.content}`,
+          content: `${THEME_CUSTOM_AUTHORING_GUIDANCE}\n\n${RESOURCE_AUTHORING_GUIDANCE}\n\n${ANIMATION_AUTHORING_GUIDANCE}\n\n${PALETTE_AUTHORING_GUIDANCE}\n\n${sessionProfile ? sessionBrief(sessionProfile.profile) + '\n\n' : ''}${targetPageContext}${input.content}`,
           attachments,
           themeId: registeredTheme.manifest.id,
           themeSkillId: registeredTheme.manifest.skill.id,
@@ -3293,6 +3373,10 @@ export async function createGateway(
     return themeSummary(themeRegistry, themeId)
   })
 
+  registerThemeCustomRoutes(app, themeId =>
+    isApprovedImportedTheme(themeId) ? themeRegistry.get(themeId) : undefined,
+  )
+
   app.get('/api/v1/themes/:themeId/skill', async (request) => {
     const { themeId } = z
       .object({ themeId: z.string().min(1) })
@@ -4413,6 +4497,7 @@ export async function createGateway(
       .object({ deckId: z.string().min(1) })
       .parse(request.params)
     const input = CreateExportRequestSchema.parse(request.body)
+    if(input.captureProvider!=='legacy-web')await renderInputBinding(deckId,input.profileDigest??null,'')
     const deck = await resolveDeck(deckId)
     const exportSource = await workspaceFiles.readTextFile(deck.entryFile)
     const exportSlides = compileDeck(exportSource.content)
@@ -4624,6 +4709,7 @@ export async function createGateway(
         : undefined
       const stale =
         !report ||
+        (input.captureProvider!=='legacy-web' && (report.dependenciesDigest!==(await renderInputBinding(deckId,input.profileDigest??null,'')).dependenciesDigest||report.inspectedPages?.length!==exportSlides.length)) ||
         report.revision !== deck.revision ||
         report.profileDigest !== (input.profileDigest ?? null) ||
         report.themeDigest !== (currentTheme?.contentDigest ?? null) ||
@@ -4664,8 +4750,9 @@ export async function createGateway(
     const ruleBinding = ruleDocument ? await currentRuleBinding(deck, input.profileDigest ?? null, input.options) : undefined
     if (ruleBinding && (ruleBinding.revision !== validation.revision || ruleBinding.ruleDigest !== validation.themeRuleDigest || ruleBinding.themeDigest !== currentMaster?.contentDigest)) throw new RpcError('The rule context changed after validation. Validate the current deck again.', 'THEME_RULE_EXCEPTION_STALE')
     const ruleExceptions = ruleBinding ? (await ruleExceptionStore.list(deckId)).filter(entry => ruleExceptionState(entry, ruleBinding) === 'active') : []
-    return ExportJobSchema.parse(
+    const exportJob = ExportJobSchema.parse(
       exportManager.enqueue({
+        captureProvider: input.captureProvider,
         deckId,
         ...(ruleDocument ? { ruleDocument } : {}),
         themeRules: { revision: deck.revision, digest: validation.themeRuleDigest, stage: 'pre-export', issues: validation.themeRuleIssues, ...(ruleBinding ? { binding: ruleBinding, exceptions: ruleExceptions } : {}) },
@@ -4768,14 +4855,16 @@ export async function createGateway(
         ...(nativeDiagrams.length ? { nativeDiagrams } : {}),
       }),
     )
+    if (input.captureProvider !== 'legacy-web') {try{ const capture = await renderService.enqueue(deckId, 'export', { provider: input.captureProvider, leaseId:renderService.commandLease(request), parentJobId: exportJob.id, ...(input.deadline ? { deadline: input.deadline } : {}), profileDigest: input.profileDigest ?? null, options: input.options });return exportManager.attachCapture(exportJob.id,capture.id,capture.binding)}catch(cause){exportManager.cancel(exportJob.id);throw cause} }
+    return exportJob
   })
 
   app.post('/api/v1/decks/:deckId/inspections/overflow', async (request) => {
     const { deckId } = z
       .object({ deckId: z.string().min(1) })
       .parse(request.params)
-    const { slide } = z
-      .object({ slide: z.number().int().positive() })
+    const { slide, captureProvider, deadline } = z
+      .object({ slide: z.number().int().positive(), captureProvider: z.enum(['headless', 'web', 'legacy-web']).default('legacy-web'), deadline: z.number().optional() })
       .parse(request.body)
     const deck = await resolveDeck(deckId)
     const themePackageRoot = deck.themeId
@@ -4794,9 +4883,9 @@ export async function createGateway(
             ...(themePackageRoot ? { themePackageRoot } : {}),
           })
     requireSlidevReady(state, 'inspection')
-    return BrowserInspectionJobSchema.parse(
-      inspectionManager.enqueue(deckId, slide),
-    )
+    const job = inspectionManager.enqueue(deckId, slide, 'overflow', { captureProvider })
+    if (captureProvider !== 'legacy-web')try{await renderService.enqueue(deckId, 'overflow', { provider: captureProvider, leaseId:renderService.commandLease(request), parentJobId: job.id, pages: [slide], ...(deadline ? { deadline } : {}) })}catch(cause){inspectionManager.fail(job.id,String(cause));throw cause}
+    return BrowserInspectionJobSchema.parse(job)
   })
 
   app.post('/api/v1/decks/:deckId/inspections/quality', async (request) => {
@@ -4807,10 +4896,13 @@ export async function createGateway(
       .object({
         slide: z.number().int().positive(),
         policy: z.enum(['fast', 'standard', 'strict']).default('standard'),
+        captureProvider: z.enum(['headless', 'web', 'legacy-web']).default('legacy-web'),
+        deadline: z.number().optional(),
         profileDigest: z.string().min(1).nullable().default(null),
       })
       .parse(request.body)
     const deck = await resolveDeck(deckId)
+    if(input.captureProvider!=='legacy-web')await renderInputBinding(deckId,input.profileDigest??null,'')
     const themeDigest = deck.themeId
       ? themeRegistry.resolve(deck.themeId).contentDigest
       : null
@@ -4830,16 +4922,17 @@ export async function createGateway(
             ...(themePackageRoot ? { themePackageRoot } : {}),
           })
     requireSlidevReady(state, 'inspection')
-    return BrowserInspectionJobSchema.parse(
-      inspectionManager.enqueue(deckId, input.slide, 'quality', {
+    const job = inspectionManager.enqueue(deckId, input.slide, 'quality', {
+        captureProvider: input.captureProvider,
         revision: deck.revision,
         themeId: deck.themeId ?? null,
         themeDigest,
         masterDigest: await lockedMasterDigest(deckId),
         profileDigest: input.profileDigest,
         policy: input.policy,
-      }),
-    )
+      })
+    if (input.captureProvider !== 'legacy-web')try{await renderService.enqueue(deckId, 'quality', { provider: input.captureProvider, leaseId:renderService.commandLease(request), parentJobId: job.id, pages: [input.slide], profileDigest: input.profileDigest, ...(input.deadline ? { deadline: input.deadline } : {}) })}catch(cause){inspectionManager.fail(job.id,String(cause));throw cause}
+    return BrowserInspectionJobSchema.parse(job)
   })
 
   app.get('/api/v1/decks/:deckId/quality-report', async (request) => {
@@ -4890,6 +4983,7 @@ export async function createGateway(
         'INSPECTION_NOT_READY',
         { inspectionId, status: inspection.status },
       )
+    renderService.authorizeParent(inspectionId, request.headers['x-fastppt-capture-lease'],inspection.captureProvider)
     const completed = inspectionManager.submitResult(inspectionId, request.body)
     if (completed.kind === 'quality' && completed.status === 'completed') {
       const result = BrowserQualityResultSchema.parse(completed.result)
@@ -4897,7 +4991,8 @@ export async function createGateway(
       const currentTheme = deck.themeId ? themeRegistry.resolve(deck.themeId) : undefined
       const masterDigest = await lockedMasterDigest(deck.id)
       const previous = database.getQualityReport(deck.id)
-      const fresh = previous && previous.revision === deck.revision && previous.themeDigest === (currentTheme?.contentDigest ?? null) && previous.masterDigest === masterDigest && previous.themeRuleDigest === (currentTheme?.machineRulesDigest ?? null) && previous.profileDigest === (completed.profileDigest ?? null)
+      const captureBinding=renderService.manager.parent(inspectionId)?.binding
+      const fresh = previous && (!captureBinding||previous.dependenciesDigest===captureBinding.dependenciesDigest) && previous.revision === deck.revision && previous.themeDigest === (currentTheme?.contentDigest ?? null) && previous.masterDigest === masterDigest && previous.themeRuleDigest === (currentTheme?.machineRulesDigest ?? null) && previous.profileDigest === (completed.profileDigest ?? null)
       const currentCapture = completed.revision === deck.revision && completed.themeDigest === (currentTheme?.contentDigest ?? null) && (completed.masterDigest ?? null) === masterDigest
       const ruleMeasurements = [
         ...(fresh && currentCapture ? previous.ruleMeasurements.filter(entry => entry.slide !== completed.slide) : []),
@@ -4922,6 +5017,7 @@ export async function createGateway(
         DeckQualityReportSchema.parse({
           version: 1,
           deckId: completed.deckId,
+          ...(captureBinding?{dependenciesDigest:captureBinding.dependenciesDigest,inspectedPages:[...new Set([...(fresh?previous.inspectedPages??[]:[]),completed.slide])].sort((a,b)=>a-b)}:{}),
           revision: completed.revision,
           themeId: completed.themeId ?? null,
           themeDigest: completed.themeDigest ?? null,
@@ -4948,6 +5044,7 @@ export async function createGateway(
     const { exportId } = z
       .object({ exportId: z.string().uuid() })
       .parse(request.params)
+    renderService.authorizeParent(exportId, request.headers['x-fastppt-capture-lease'],exportManager.get(exportId)?.captureProvider)
     const snapshot = SlidewaveSnapshotSchema.parse(request.body)
     try {
       return ExportJobSchema.parse(
@@ -4966,6 +5063,7 @@ export async function createGateway(
     const { exportId } = z
       .object({ exportId: z.string().uuid() })
       .parse(request.params)
+    renderService.authorizeParent(exportId,request.headers['x-fastppt-capture-lease'],exportManager.get(exportId)?.captureProvider)
     const { completed, total } = z
       .object({
         completed: z.number().int().nonnegative(),
@@ -5030,6 +5128,8 @@ export async function createGateway(
     const { exportId } = z
       .object({ exportId: z.string().uuid() })
       .parse(request.params)
+    const capture = renderService.manager.parent(exportId)
+    if (capture) renderService.manager.cancel(capture.id)
     const job = exportManager.cancel(exportId)
     if (!job)
       throw new RpcError('Export job was not found.', 'EXPORT_NOT_FOUND', {
@@ -5082,6 +5182,12 @@ export async function createGateway(
 
   app.get('/api/v1/events', { websocket: true }, (socket) => {
     eventHub.connect(socket)
+  })
+
+  app.get<{Params:{exportId:string}}>('/api/v1/exports/:exportId/review-source',async(request,reply)=>{
+    renderService.authorized(request)
+    const path=await exportManager.reviewSource(request.params.exportId)
+    return reply.type('application/vnd.openxmlformats-officedocument.presentationml.presentation').send(createReadStream(path))
   })
 
   const unsubscribeWatcher = workspaceWatcher.subscribe((events) => {

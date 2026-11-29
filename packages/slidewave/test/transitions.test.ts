@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { transitionXml } from '../src/server/transitions.js'
-import { parseXml, setSlideChild, validateSlideAnimationXml, PRESENTATION_NS } from '../src/server/slide-xml.js'
+import { parseXml, setSlideChild, validateSlideAnimationXml, PRESENTATION_NS } from '../src/core/slide-xml.js'
 it('writes precise duration with a directional fallback and replaces it in schema order', () => {
   const fragment = transitionXml({ kind: 'push', direction: 'right', durationMs: 1250 })!
   expect(fragment).toContain('p14:dur="1250"')

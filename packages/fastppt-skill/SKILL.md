@@ -32,6 +32,13 @@ Do not ask for these fields again unless the user explicitly changes the task.
    `list_assets` before editing.
 4. Follow the simultaneously invoked theme Skill for visual language, layouts,
    components, frontmatter, density, and theme-specific validation.
+   Before composing each slide, call `search_theme_custom` with the confirmed
+   theme ID and slide job. Read fitting candidates with `read_theme_custom` and
+   migrate their single-page Markdown/HTML/CSS, slots and declared assets into
+   the deck. Replace sample content, retain provenance, rewrite copied asset
+   paths, and keep global frontmatter. An entry ID is not a Slidev layout name.
+   If no theme custom composition fits, search general resources or compose
+   with the theme Skill. Inspect the adapted result before declaring it ready.
    The theme is a design system, not a creativity ceiling: use slide-local HTML
    and CSS when a registered layout alone cannot express the intended page.
 5. Make the smallest coherent deck change with `write_slides`. Keep image paths

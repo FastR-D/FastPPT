@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {currentProjectAccess} from '../../product/permissions'
 import {
   Box,
   Button,
@@ -527,7 +528,7 @@ async function save(): Promise<void> {
         v-if="dirty"
         variant="primary"
         class="primary"
-        :disabled="saving || loading"
+        :disabled="currentProjectAccess?.canWrite===false || (saving || loading)"
         @click="save"
       >
         {{ saving ? '保存中…' : '保存已绑定效果' }}
@@ -537,14 +538,14 @@ async function save(): Promise<void> {
     <AnimationGallery
       :anchors="anchors"
       :slide-id="currentSlideId"
-      :disabled="!deck || loading"
+      :disabled="currentProjectAccess?.canWrite===false || (!deck || loading)"
       @apply="applyCreative"
     />
     <Disclosure class="timeline-details">
       <DisclosureTrigger>当前页动画时间线</DisclosureTrigger>
       <Field>
         预览动态效果
-        <SelectField v-model="motionPreference" aria-label="预览动态效果">
+        <SelectField v-model="motionPreference" aria-label="预览动态效果" :disabled="currentProjectAccess?.canWrite===false">
           <SelectOption value="system">跟随系统</SelectOption>
           <SelectOption value="reduce">减少动态效果</SelectOption>
           <SelectOption value="full">完整动态效果</SelectOption>
@@ -554,8 +555,9 @@ async function save(): Promise<void> {
       <Box class="timeline-toolbar">
         <Field
         >
-          动效预设<SelectField v-model="selectedPreset" aria-label="动效预设"
-          >
+          动效预设<SelectField
+            v-model="selectedPreset" aria-label="动效预设"
+            :disabled="currentProjectAccess?.canWrite===false">
             <SelectOption
               v-for="(preset, id) in motionPresets"
               :key="id"
@@ -570,8 +572,9 @@ async function save(): Promise<void> {
         >
         <Field
         >
-          应用范围<SelectField v-model="presetScope" aria-label="动效应用范围"
-          >
+          应用范围<SelectField
+            v-model="presetScope" aria-label="动效应用范围"
+            :disabled="currentProjectAccess?.canWrite===false">
             <SelectOption value="page">仅本页</SelectOption
             ><SelectOption value="all">全部页面</SelectOption>
           </SelectField
@@ -583,12 +586,12 @@ async function save(): Promise<void> {
           <TextField
             v-model="replaceUserAnimations"
             type="checkbox"
-          />替换已有动画修改
+            :disabled="currentProjectAccess?.canWrite===false" />替换已有动画修改
         </Field
         >
         <Button
           variant="secondary"
-          :disabled="!deck || loading"
+          :disabled="currentProjectAccess?.canWrite===false || (!deck || loading)"
           @click="applyPreset"
         >
           应用预设
@@ -618,7 +621,7 @@ async function save(): Promise<void> {
           ><Field>
             对象<SelectField
               v-model="selectedTarget"
-              :disabled="!anchors.length"
+              :disabled="currentProjectAccess?.canWrite===false || (!anchors.length)"
             >
               <SelectOption v-if="!anchors.length" value=""
               >
@@ -634,12 +637,12 @@ async function save(): Promise<void> {
               </SelectOption>
             </SelectField>
           </Field
-          ><SelectField v-model="selectedKind">
+          ><SelectField v-model="selectedKind" :disabled="currentProjectAccess?.canWrite===false">
             <SelectOption v-for="kind in effectKinds" :key="kind" :value="kind">
               {{ kind }}
             </SelectOption>
           </SelectField
-          ><SelectField v-model="selectedTrigger">
+          ><SelectField v-model="selectedTrigger" :disabled="currentProjectAccess?.canWrite===false">
             <SelectOption value="on-click">点击触发</SelectOption>
             <SelectOption value="with-previous">与上一效果同时</SelectOption>
             <SelectOption value="after-previous"
@@ -654,7 +657,7 @@ async function save(): Promise<void> {
               type="number"
               min="0"
               step="50"
-            />ms
+              :disabled="currentProjectAccess?.canWrite===false" />ms
           </Field
           ><Field>
             时长<TextField
@@ -662,19 +665,19 @@ async function save(): Promise<void> {
               type="number"
               min="1"
               step="50"
-            />ms
+              :disabled="currentProjectAccess?.canWrite===false" />ms
           </Field
           ><Field v-if="isPathEffect(selectedKind)">
             路径<TextField
               v-model="selectedPath"
               placeholder="M 0 0 L 1 0"
               aria-label="动画路径"
-            />
+              :disabled="currentProjectAccess?.canWrite===false" />
           </Field
           ><Button
             variant="primary"
             class="primary"
-            :disabled="!anchors.length"
+            :disabled="currentProjectAccess?.canWrite===false || (!anchors.length)"
             @click="addEffect"
           >
             添加效果
@@ -684,7 +687,7 @@ async function save(): Promise<void> {
           <Button variant="secondary" @click="resetPreview">静态预览</Button>
           <Button
             variant="secondary"
-            :disabled="!timelineEffects.length"
+            :disabled="currentProjectAccess?.canWrite===false || (!timelineEffects.length)"
             @click="stepEffect(-1)"
           >
             上一效果
@@ -692,7 +695,7 @@ async function save(): Promise<void> {
           >
           <Button
             variant="secondary"
-            :disabled="!timelineEffects.length"
+            :disabled="currentProjectAccess?.canWrite===false || (!timelineEffects.length)"
             @click="togglePlayback"
           >
             {{ playing ? '暂停' : '播放' }}
@@ -700,7 +703,7 @@ async function save(): Promise<void> {
           >
           <Button
             variant="secondary"
-            :disabled="!timelineEffects.length"
+            :disabled="currentProjectAccess?.canWrite===false || (!timelineEffects.length)"
             @click="stepEffect(1)"
           >
             下一效果
@@ -723,13 +726,14 @@ async function save(): Promise<void> {
             :max="Math.max(1, totalMs)"
             step="50"
             aria-label="动画播放进度"
-            @input="syncActive"
-          />
+            :disabled="currentProjectAccess?.canWrite===false"
+            @input="syncActive" />
         </Box>
         <Box class="transition-row">
           <Field>
             页面过渡<SelectField
               :value="current.transition.kind"
+              :disabled="currentProjectAccess?.canWrite===false"
               @change="
                 setCurrent({
                   ...current,
@@ -739,8 +743,7 @@ async function save(): Promise<void> {
                       .value as AnimationDocumentV1['transition']['kind'],
                   },
                 })
-              "
-            >
+              ">
               <SelectOption
                 v-for="kind in ['none', 'fade', 'push', 'wipe', 'morph']"
                 :key="kind"
@@ -760,8 +763,8 @@ async function save(): Promise<void> {
             {{ orphanPage.slideId }}
             <Button
               variant="secondary"
-              @click="removeOrphanPage(orphanPage.slideId)"
-            >
+              :disabled="currentProjectAccess?.canWrite===false"
+              @click="removeOrphanPage(orphanPage.slideId)">
               删除失效页面动画
             </Button
             >
@@ -798,12 +801,12 @@ async function save(): Promise<void> {
                 <SelectField
                   :value="effect.target"
                   :aria-label="`效果 ${effect.id} 的对象`"
+                  :disabled="currentProjectAccess?.canWrite===false"
                   @change="
                     updateEffect(group.id, effect.id, {
                       target: ($event.target as HTMLSelectElement).value,
                     })
-                  "
-                >
+                  ">
                   <SelectOption
                     v-if="!anchors.includes(effect.target)"
                     :value="effect.target"
@@ -823,13 +826,13 @@ async function save(): Promise<void> {
               </Field>
               <SelectField
                 :value="effect.kind"
+                :disabled="currentProjectAccess?.canWrite===false"
                 @change="
                   updateEffect(group.id, effect.id, {
                     kind: ($event.target as HTMLSelectElement)
                       .value as typeof effect.kind,
                   })
-                "
-              >
+                ">
                 <SelectOption
                   v-for="kind in effectKinds"
                   :key="kind"
@@ -840,13 +843,13 @@ async function save(): Promise<void> {
               </SelectField
               ><SelectField
                 :value="effect.trigger"
+                :disabled="currentProjectAccess?.canWrite===false"
                 @change="
                   updateEffect(group.id, effect.id, {
                     trigger: ($event.target as HTMLSelectElement)
                       .value as typeof effect.trigger,
                   })
-                "
-              >
+                ">
                 <SelectOption value="on-click">点击</SelectOption>
                 <SelectOption value="with-previous">同时</SelectOption>
                 <SelectOption value="after-previous"
@@ -861,6 +864,7 @@ async function save(): Promise<void> {
                 min="0"
                 step="50"
                 aria-label="动画延迟"
+                :disabled="currentProjectAccess?.canWrite===false"
                 @change="
                   updateEffect(group.id, effect.id, {
                     delayMs: Math.max(
@@ -868,13 +872,13 @@ async function save(): Promise<void> {
                       Number(($event.target as HTMLInputElement).value),
                     ),
                   })
-                "
-              /><TextField
+                " /><TextField
                 :value="effect.durationMs"
                 type="number"
                 min="1"
                 step="50"
                 aria-label="动画时长"
+                :disabled="currentProjectAccess?.canWrite===false"
                 @change="
                   updateEffect(group.id, effect.id, {
                     durationMs: Math.max(
@@ -882,8 +886,7 @@ async function save(): Promise<void> {
                       Number(($event.target as HTMLInputElement).value),
                     ),
                   })
-                "
-              /><TextField
+                " /><TextField
                 v-if="isPathEffect(effect.kind)"
                 :value="
                   typeof effect.params.path === 'string'
@@ -892,6 +895,7 @@ async function save(): Promise<void> {
                 "
                 placeholder="M 0 0 L 1 0"
                 aria-label="动画路径"
+                :disabled="currentProjectAccess?.canWrite===false"
                 @change="
                   updateEffect(group.id, effect.id, {
                     params: {
@@ -899,11 +903,10 @@ async function save(): Promise<void> {
                       path: ($event.target as HTMLInputElement).value,
                     },
                   })
-                "
-              /><Button
+                " /><Button
                 variant="secondary"
                 title="上移"
-                :disabled="effectIndex === 0"
+                :disabled="currentProjectAccess?.canWrite===false || (effectIndex === 0)"
                 @click="moveEffect(group.id, effectIndex, -1)"
               >
                 ↑
@@ -911,7 +914,7 @@ async function save(): Promise<void> {
               ><Button
                 variant="secondary"
                 title="下移"
-                :disabled="effectIndex === group.effects.length - 1"
+                :disabled="currentProjectAccess?.canWrite===false || (effectIndex === group.effects.length - 1)"
                 @click="moveEffect(group.id, effectIndex, 1)"
               >
                 ↓
@@ -919,8 +922,8 @@ async function save(): Promise<void> {
               ><Button
                 variant="secondary"
                 title="删除"
-                @click="removeEffect(group.id, effect.id)"
-              >
+                :disabled="currentProjectAccess?.canWrite===false"
+                @click="removeEffect(group.id, effect.id)">
                 ×
               </Button>
             </Box>
@@ -939,7 +942,7 @@ async function save(): Promise<void> {
           ><Button
             variant="primary"
             class="primary"
-            :disabled="saving || loading"
+            :disabled="currentProjectAccess?.canWrite===false || (saving || loading)"
             @click="save"
           >
             {{ saving ? '保存中…' : '保存动画' }}

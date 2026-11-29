@@ -5,6 +5,9 @@ import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 
 import { parse as parseYaml } from 'yaml'
 import { z } from 'zod'
+import { ThemeCustomLibrary } from './custom.js'
+
+export { ThemeCustomLibrary, ThemeCustomEntrySchema, ThemeCustomIndexSchema, ThemeCustomSearchSchema, ThemeCustomReadSchema, THEME_CUSTOM_AUTHORING_GUIDANCE, type ThemeCustomEntry } from './custom.js'
 
 export {
   evaluateThemeRules,
@@ -83,12 +86,14 @@ export interface RegisteredTheme {
   machineRulesDigest?: string
   skillSourceDir: string
   skillPath: string
+  custom: ThemeCustomLibrary
 }
 
 const DIGEST_PATHS = [
   'agent',
   'assets',
   'components',
+  'custom',
   'layouts',
   'plugins',
   'public',
@@ -421,8 +426,19 @@ async function loadTheme(packageRoot: string): Promise<RegisteredTheme> {
       )
   }
 
+  let custom: ThemeCustomLibrary
+  try {
+    custom = await ThemeCustomLibrary.load(manifest.id, packageRoot, manifest.layouts.map(layout => layout.id))
+  } catch (cause) {
+    throw new ThemeRegistryError('INVALID_MANIFEST', 'Theme custom library is invalid', {
+      themeId: manifest.id,
+      cause: cause instanceof Error ? cause.message : String(cause),
+    })
+  }
+
   return {
     manifest,
+    custom,
     contentDigest: await computeContentDigest(packageRoot),
     packageRoot,
     manifestPath,

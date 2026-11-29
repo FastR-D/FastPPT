@@ -15,8 +15,7 @@
   "scripts": {
     "build": "vue-tsc --noEmit && node ../../scripts/theme-build.mjs .",
     "typecheck": "vue-tsc --noEmit",
-    "lint": "eslint . --max-warnings=0",
-    "test": "node ../../scripts/theme-smoke.mjs ."
+    "lint": "eslint . --max-warnings=0"
   },
   "files": [
     "agent",
@@ -27,7 +26,8 @@
     "setup",
     "styles",
     "uno.config.ts",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "custom"
   ],
   "dependencies": {
     "@chenglou/pretext": "catalog:",

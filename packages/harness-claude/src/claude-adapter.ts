@@ -326,8 +326,18 @@ export class ClaudeAdapter implements HarnessAdapter {
         'INVALID_CURSOR',
       )
     const limit = input.limit ?? 50
-    const reserved = [...this.#pendingSessions]
-      .filter(([, pending]) => pending.cwd === input.cwd)
+    const pendingEntries = [...this.#pendingSessions].filter(
+      ([, pending]) => pending.cwd === input.cwd,
+    )
+    // The SDK writes a pending session to disk when its first run starts, but
+    // the entry stays pending until that run ends; skip ids it already lists.
+    const persisted = await Promise.all(
+      pendingEntries.map(async ([sessionId]) =>
+        Boolean(await this.#sdk.getSessionInfo(sessionId, { dir: input.cwd })),
+      ),
+    )
+    const reserved = pendingEntries
+      .filter((_, index) => !persisted[index])
       .map(([sessionId, pending]) =>
         SessionSummarySchema.parse({
           id: sessionId,
@@ -531,9 +541,12 @@ export class ClaudeAdapter implements HarnessAdapter {
       allowDangerouslySkipPermissions: true,
       persistSession: true,
       settingSources: ['user', 'project'],
-      sessionId: run.sessionId,
+      // `sessionId` creates a session with that id and cannot be combined with
+      // `resume`; a session already on disk is continued with `resume` alone.
+      ...(pending
+        ? { sessionId: run.sessionId }
+        : { resume: run.sessionId }),
       ...(pending?.title ? { title: pending.title } : {}),
-      ...(pending ? {} : { resume: run.sessionId }),
       ...(run.input.skills?.length
         ? { skills: run.input.skills.map((skill) => skill.name) }
         : {}),

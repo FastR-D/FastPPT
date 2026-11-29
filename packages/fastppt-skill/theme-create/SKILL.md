@@ -30,6 +30,13 @@ Always use an explicit `--dir` when working outside the current workspace.
 6. Read `theme manifest`, `theme rules`, and `theme skill --harness codex` for
    the returned ID. Check that layout identifiers, machine rules, human rules
    and theme-specific Skill agree. Empty machine rules do not establish quality.
+   Store recommended reusable single-slide compositions in `custom/pages/`
+   and register their metadata in `custom/index.json` (version 1, entries).
+   Each entry declares id, title, description, tags, layout, file, source and
+   license; assets lists any files under `custom/assets/`. The page declares
+   its registered layout without global theme metadata. Keep CSS slide-scoped.
+   Use `search_theme_custom` and `read_theme_custom` after rescan to verify
+   discovery and complete source/asset retrieval; then review rendered samples.
 7. Run `fastppt theme samples --theme <id> --json`. Use the returned sample path.
    Start the Gateway, open the sample deck in FastPPT Preview, then run
    `fastppt theme review --theme <id> --json`. Inspect all five pages visually,

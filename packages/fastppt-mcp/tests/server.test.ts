@@ -48,7 +48,7 @@ async function fixture(
     imageProduction?: ImageProductionDelegate
     generatedImagesRoot?: string
     themesRoot?: string
-    fetch?: typeof fetch
+    fetch?: (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => ReturnType<typeof fetch>
   } = {},
 ) {
   const workspaceRoot = await temporaryDirectory('fastppt-mcp-')
@@ -95,6 +95,34 @@ layout: content
 }
 
 describe('FastPPT MCP', () => {
+  it('discovers and migrates current-theme custom source through the official tools', async () => {
+    const { service } = await fixture()
+    expect(service.getThemeManifest('slidev-theme-academy')).toMatchObject({ custom: { count: 2, searchTool: 'search_theme_custom', readTool: 'read_theme_custom' } })
+    const server = createFastPptMcpServer(service)
+    const client = new Client({ name: 'theme-custom-test', version: '0.1.0' })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+    try {
+      const search = await client.callTool({ name: 'search_theme_custom', arguments: { themeId: 'slidev-theme-academy', query: 'comparison' } })
+      expect(search.structuredContent).toMatchObject({ themeId: 'slidev-theme-academy', total: 1, items: [{ id: 'evidence-comparison' }] })
+      const response = await client.callTool({ name: 'read_theme_custom', arguments: { themeId: 'slidev-theme-academy', id: 'evidence-comparison' } })
+      const data = response.structuredContent as { markdown: string }
+      expect(data.markdown).toContain('::left::')
+      expect(response.structuredContent).toMatchObject({ assets: [], resource: { layout: 'split', license: 'MIT' } })
+      const missing = await client.callTool({ name: 'read_theme_custom', arguments: { themeId: 'slidev-theme-xiaomi', id: 'evidence-comparison' } })
+      expect(missing.isError).toBe(true)
+      // The retrieved page can be inserted directly while retaining deck metadata.
+      for (const slug of ['academy', 'landing', 'xiaomi']) {
+        const themeId = `slidev-theme-${slug}`
+        const results = await service.searchThemeCustom(themeId)
+        for (const template of results.items) {
+          const source = await service.readThemeCustom(themeId, template.id)
+          await service.writeSlides({ path: 'custom-migration.md', content: `---\ntheme: ${themeId}\n---\n\n# Opening\n\n${source!.markdown}` })
+          expect((await service.validateSlides('custom-migration.md')).valid).toBe(true)
+        }
+      }
+    } finally { await client.close(); await server.close() }
+  })
   it('resolves SVG href and CSS webfont assets even when a resource exceeds the inline source budget', async () => {
     // Image packs are installed separately. Exercise the real MCP/file boundary
     // with a local pack; this test resolves asset bytes, it does not render fonts.

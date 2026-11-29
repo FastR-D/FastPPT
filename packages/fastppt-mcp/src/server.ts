@@ -22,7 +22,7 @@ import { isContained, resolveExistingPath } from '@fastppt/workspace'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 
-import { ThemeRulesDocumentSchema, themeRulesDigest, themeRuleEvidenceRequirements, type ThemeRegistry } from '@fastppt/theme-registry'
+import { ThemeCustomReadSchema, ThemeCustomSearchSchema, ThemeRulesDocumentSchema, themeRulesDigest, themeRuleEvidenceRequirements, type ThemeRegistry } from '@fastppt/theme-registry'
 import type { WorkspaceService } from '@fastppt/workspace'
 
 export const FASTPPT_MCP_TOOL_NAMES = [
@@ -31,6 +31,8 @@ export const FASTPPT_MCP_TOOL_NAMES = [
   'get_theme_manifest',
   'get_theme_rules',
   'get_theme_skill',
+  'search_theme_custom',
+  'read_theme_custom',
   'import_theme_from_pptx',
   'create_theme',
   'design_theme_layouts',
@@ -274,7 +276,7 @@ export interface FastPptMcpServiceOptions {
   browserCapture?: BrowserCaptureDelegate
   imageProduction?: ImageProductionDelegate
   generatedImagesRoot?: string
-  fetch?: typeof fetch
+  fetch?: (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => ReturnType<typeof fetch>
 }
 
 function assertPublicHttpsUrl(value: string): URL {
@@ -368,6 +370,7 @@ export class FastPptMcpService {
   listThemes() {
     return this.#options.registry.themes.map((theme) => ({
       ...theme.manifest,
+      custom: theme.custom.summary(),
       registryVersion: this.#options.registry.version,
       source: theme.packageRoot,
       contentDigest: theme.contentDigest,
@@ -389,6 +392,7 @@ export class FastPptMcpService {
     const theme = this.#options.registry.resolve(themeId)
     return {
       ...theme.manifest,
+      custom: theme.custom.summary(),
       registryVersion: this.#options.registry.version,
       source: theme.packageRoot,
       contentDigest: theme.contentDigest,
@@ -418,6 +422,14 @@ export class FastPptMcpService {
       machineRulesStatus: document ? document.rules.length ? 'available' : 'empty' : 'absent',
       evidenceRequirements: document ? themeRuleEvidenceRequirements(document).map(requirement => ({ ...requirement, source: `${theme.manifest.machineRulesFile}#${requirement.ruleId}` })) : [],
     }
+  }
+
+  async searchThemeCustom(themeId: string, input: z.input<typeof ThemeCustomSearchSchema> = {}) {
+    return this.#options.registry.resolve(themeId).custom.search(input)
+  }
+
+  async readThemeCustom(themeId: string, id: string, maxChars = 60000) {
+    return this.#options.registry.resolve(themeId).custom.read(id, maxChars)
   }
 
   async getThemeSkill(themeId: string, harness: 'claude' | 'codex') {
@@ -1181,7 +1193,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
       description: 'Get the managed preview status for a deck.',
       inputSchema: DeckPathSchema,
     },
-    ({ path }) => result(service.getPreviewStatus(path)),
+    async ({ path }) => result(await service.getPreviewStatus(path)),
   )
   server.registerTool(
     'export_editable_pptx',
@@ -1215,6 +1227,17 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
         }),
       ),
   )
+  server.registerTool('search_theme_custom', {
+    description: 'Search the confirmed theme custom/ library for recommended single-page compositions. Prefer a fitting theme-native template before generic resources. Read a candidate before migrating its Markdown/HTML/CSS.',
+    inputSchema: ThemeCustomSearchSchema.extend({ themeId: z.string().regex(THEME_ID) }),
+  }, async ({ themeId, ...input }) => result(await service.searchThemeCustom(themeId, input)))
+  server.registerTool('read_theme_custom', {
+    description: 'Read one recommended composition belonging to the confirmed theme, with complete Markdown and local asset paths. Migrate source and scoped CSS, replace sample content, copy assets, and keep the deck global frontmatter.',
+    inputSchema: ThemeCustomReadSchema.extend({ themeId: z.string().regex(THEME_ID) }),
+  }, async ({ themeId, id, maxChars }) => {
+    const value = await service.readThemeCustom(themeId, id, maxChars)
+    return value ? result(value) : { content: [{ type: 'text' as const, text: 'Theme custom composition not found' }], isError: true }
+  })
   server.registerTool('search_resources', {
     description: 'Search reusable Slidev page layouts and logic diagrams by slide purpose, relationship, density and keywords. Returns ranked summaries and conversion limitations; read candidates before composing with the active theme.',
     inputSchema: z.object({ query: z.string().max(2000).default(''), kind: z.enum(['layout', 'diagram']).optional(), density: z.enum(['airy', 'balanced', 'dense']).optional(), limit: z.number().int().min(1).max(20).default(6), offset: z.number().int().min(0).default(0) }),

@@ -5,7 +5,7 @@ import {
   parseXml,
   setSlideChild,
   validateSlideAnimationXml,
-} from '../src/server/slide-xml.js'
+} from '../src/core/slide-xml.js'
 
 const source = `<p:sld xmlns:p="${PRESENTATION_NS}"><p:cSld><p:spTree><p:cNvPr id="4" name="hero"/></p:spTree></p:cSld><p:clrMapOvr/><p:extLst/></p:sld>`
 describe('PresentationML animation structure', () => {

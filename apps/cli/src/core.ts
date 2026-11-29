@@ -5,9 +5,14 @@ import { createFastPptRuntime } from '@fastppt/fastppt-mcp'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 
-import { TOOL_COMMANDS, type CoreArguments } from './core-arguments.js'
+import {
+  TOOL_COMMANDS,
+  validateRenderParameters,
+  type CoreArguments,
+} from './core-arguments.js'
 import type { CliRuntimePaths } from './paths.js'
 import { installBundledThemes } from './themes.js'
+import { RENDER_COMMANDS, runRenderCommand } from './render.js'
 
 export async function coreParameters(
   input: CoreArguments,
@@ -19,6 +24,20 @@ export async function coreParameters(
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Core parameters must be a JSON object.')
   const parameters = { ...value, ...input.parameters }
+  validateRenderParameters(parameters)
+  if (
+    input.command === 'deck generate' &&
+    (!['codex', 'claude'].includes(
+      typeof parameters.harness === 'string' ? parameters.harness : 'codex',
+    ) ||
+      typeof parameters.prompt !== 'string' ||
+      !parameters.prompt.trim() ||
+      !parameters.profile ||
+      typeof parameters.profile !== 'object')
+  )
+    throw new Error(
+      'deck generate requires prompt, profile and harness (codex or claude). Supply a SessionDeckProfile via --input-file.',
+    )
   if (input.contentFile) {
     if (
       input.command !== 'deck write' &&
@@ -54,10 +73,18 @@ export function coreResultFailed(value: unknown): boolean {
     return true
   return (
     item.valid === false ||
+    item.ok === false ||
+    item.available === false ||
     item.inspectionAvailable === false ||
     item.reviewAvailable === false ||
     item.overflow === true ||
-    item.status === 'failed' ||
+    [
+      'failed',
+      'partial',
+      'review-required',
+      'cancelled',
+      'needs-input',
+    ].includes(String(item.status)) ||
     (Array.isArray(item.issues) &&
       item.issues.some(
         (issue: unknown) =>
@@ -207,6 +234,28 @@ export async function runCoreCommand(
 ): Promise<unknown> {
   const parameters = await coreParameters(input)
   const workspaceRoot = await realpath(input.workspaceRoot)
+  const renderAlias: Record<string, string> = {
+    export_editable_pptx: 'deck export',
+    inspect_quality: 'deck quality',
+    inspect_overflow: 'deck overflow',
+  }
+  const renderCommand = input.tool ? renderAlias[input.tool] : input.command
+  if (renderCommand && RENDER_COMMANDS.has(renderCommand)) {
+    const manifest = JSON.parse(
+      await readFile(join(paths.packageRoot, 'package.json'), 'utf8'),
+    ) as { version: string }
+    await installBundledThemes({
+      bundledThemesRoot: paths.bundledThemesRoot,
+      themesRoot: paths.themesRoot,
+      version: manifest.version,
+      deadline: input.startedAt + input.timeoutMs,
+    })
+    return runRenderCommand(
+      { ...input, command: renderCommand },
+      paths,
+      parameters,
+    )
+  }
   if (
     [
       'theme rescan',

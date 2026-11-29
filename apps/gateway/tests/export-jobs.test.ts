@@ -128,7 +128,7 @@ describe('ExportJobManager', () => {
 
       await expect(access(abandoned)).rejects.toMatchObject({ code: 'ENOENT' })
       expect(await readdir(completed)).toEqual(['deck.pptx'])
-      expect(await readdir(active)).toEqual([
+      expect((await readdir(active)).sort()).toEqual([
         '.deck.pptx.partial.pptx',
         '.fastppt-export-owner.json',
       ])

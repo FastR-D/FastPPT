@@ -1,4 +1,4 @@
-import { animationShapeIds, parseXml, PRESENTATION_NS } from './slide-xml.js'
+import { animationShapeIds, parseXml, PRESENTATION_NS } from '../core/slide-xml.js'
 type XmlElement=ReturnType<typeof parseXml>
 const DRAWING_NS='http://schemas.openxmlformats.org/drawingml/2006/main'
 const OFFICE_NS='http://schemas.microsoft.com/office/powerpoint/2010/main'

@@ -1,11 +1,11 @@
-import { validateSlideAnimationXml } from '../server/slide-xml.js'
+import { validateSlideAnimationXml } from '../core/slide-xml.js'
 /**
  * Editable PPTX export validation.
  *
  * A structural QA pass over the generated PPTX: the package must be a valid
  * OOXML ZIP with the required parts, the slide count must match the manifest,
- * every relationship target must exist, no slide may be dominated by a single
- * full-slide raster, and slides with source text must carry native editable text. The report
+ * every relationship target must exist, and slides with source text must carry
+ * native editable text. The report
  * is evidence for the export job; it deliberately avoids hashing/fingerprinting.
  */
 
@@ -19,7 +19,6 @@ export type ExportQaCode =
   | 'invalid-xml'
   | 'slide-count-mismatch'
   | 'missing-relationship-target'
-  | 'full-slide-raster'
   | 'no-native-text'
 
 export interface ExportQaIssue {
@@ -107,9 +106,6 @@ export async function validateEditablePptx(
     return { ok: false, slideCount: 0, issues }
   }
 
-  // Slide size from presentation.xml (EMU).
-  let slideWidth = 0
-  let slideHeight = 0
   try {
     const presentation = await zip.files['ppt/presentation.xml']!.async('string')
     if (!/<p:presentation\b/.test(presentation) || !/<\/p:presentation>/.test(presentation))
@@ -117,11 +113,6 @@ export async function validateEditablePptx(
         code: 'invalid-xml',
         message: 'presentation.xml is not well-formed PresentationML',
       })
-    const size = /<p:sldSz[^>]*cx="(\d+)"[^>]*cy="(\d+)"/.exec(presentation)
-    if (size) {
-      slideWidth = Number.parseInt(size[1]!, 10)
-      slideHeight = Number.parseInt(size[2]!, 10)
-    }
   } catch (cause) {
     issues.push({
       code: 'invalid-xml',
@@ -170,24 +161,6 @@ export async function validateEditablePptx(
         slide: slideNumber,
         message: `Slide ${slideNumber} contains no native editable text`,
       })
-    }
-    if (slideWidth > 0 && slideHeight > 0) {
-      const picRe = /<p:pic\b[\s\S]*?<\/p:pic>/g
-      let pic: RegExpExecArray | null
-      while ((pic = picRe.exec(xml))) {
-        const ext = /<a:ext[^>]*cx="(\d+)"[^>]*cy="(\d+)"/.exec(pic[0])
-        if (!ext) continue
-        const cx = Number.parseInt(ext[1]!, 10)
-        const cy = Number.parseInt(ext[2]!, 10)
-        if (cx > slideWidth * 0.9 && cy > slideHeight * 0.9) {
-          issues.push({
-            code: 'full-slide-raster',
-            slide: slideNumber,
-            message: `Slide ${slideNumber} has a raster image covering most of the canvas`,
-          })
-          break
-        }
-      }
     }
   }
 

@@ -1,10 +1,10 @@
 import JSZip from 'jszip'
 import { expect, it } from 'vitest'
-import { nativeListStyleXml, resolveNativeTextStyle, scaleNativeTextStyle } from '../src/server/native-text-style.js'
+import { nativeListStyleXml, resolveNativeTextStyle, scaleNativeTextStyle } from '../src/core/native-text-style.js'
 import { nativeMasterLayoutXml } from '../src/server/master-layout.js'
 import { bindSlidePlaceholder } from '../src/server/placeholder-binding.js'
 import { NodePresentation } from '../src/server/presentation.js'
-import { parseXml } from '../src/server/slide-xml.js'
+import { parseXml } from '../src/core/slide-xml.js'
 import { HtmlDeckSnapshotSchema } from '../src/snapshot.js'
 import { htmlDeckToPresentation } from '../src/slidev/render.js'
 

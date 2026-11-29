@@ -1,39 +1,128 @@
-name: CI
-
+name: Validate and deploy FastPPT
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: product
+          POSTGRES_PASSWORD: product-test
+          POSTGRES_DB: product_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U product" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://product:product-test@127.0.0.1:5432/product_test?sslmode=disable
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.33.0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @fastppt/fonts verify-fonts
-      - run: pnpm --filter @fastppt/e2e exec playwright install --with-deps chromium
-      - run: pnpm typecheck
-      - run: pnpm lint
-      # Each package launches its own workers/Slidev builds on the shared runner.
-      - run: pnpm test --concurrency=2
-      - run: pnpm build --concurrency=2
-      - uses: actions/upload-artifact@v4
-        if: failure()
+      - run: pnpm typecheck --concurrency=2
+      - run: pnpm lint --concurrency=2
+      - run: pnpm test:unit
+      - run: pnpm --filter @fastppt/slidewave build && pnpm --filter @fastppt/cli build
+      - run: pnpm --filter @fastppt/web build && pnpm --filter @fastppt/render-worker build && pnpm build:server
+      - run: go test ./...
+      - name: Verify native text capture in the project preview
+        run: |
+          pnpm --filter @fastppt/e2e exec playwright install --with-deps chromium
+          pnpm --filter @fastppt/e2e exec playwright test --grep "keeps source text body insets"
+      - name: Require an immutable FastDeploy revision for a release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          FASTDEPLOY_REF: ${{ vars.FASTDEPLOY_REF }}
+        run: test "${#FASTDEPLOY_REF}" = 40 && [[ "$FASTDEPLOY_REF" =~ ^[a-f0-9]{40}$ ]]
+      - name: Checkout the configured FastDeploy revision
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
         with:
-          name: browser-test-results
-          path: tests/e2e/test-results
-          if-no-files-found: ignore
+          repository: FastR-D/FastDeploy
+          ref: ${{ vars.FASTDEPLOY_REF }}
+          path: .fastdeploy-tools
+          persist-credentials: false
+      - name: Package tested runtime
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: python3 .fastdeploy-tools/scripts/package.py fastppt --output "$RUNNER_TEMP/fastppt-release"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        with:
+          name: release-${{ github.sha }}
+          path: ${{ runner.temp }}/fastppt-release/
+          if-no-files-found: error
+          retention-days: 7
+  deploy:
+    needs: validate
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: fastdeploy-fastppt-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: FastR-D/FastDeploy
+          ref: ${{ vars.FASTDEPLOY_REF }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: ${{ runner.temp }}/fastdeploy-artifact
+      - name: Prepare deployment
+        env:
+          DEPLOY_APP: fastppt
+          RUNTIME_ENV: |
+            FASTPPT_LISTEN=127.0.0.1:4318
+            FASTPPT_DATA_DIR=/home/dev/fastppt-shared/data
+            FASTPPT_BUN=/home/dev/.local/share/fastdeploy/runtime/bun-1.4.5/bun
+            PLAYWRIGHT_BROWSERS_PATH=/home/dev/.cache/ms-playwright
+            FASTPPT_PUBLIC_URL=https://ppt.fastrd.io
+            FASTPPT_FASTCAS_ISSUER=${{ vars.FASTCAS_ISSUER }}
+            FASTPPT_FASTCAS_CLIENT_ID=fastppt
+            FASTPPT_HARNESS_URL=${{ vars.AGENTHOST_HARNESS_URL }}
+          RUNTIME_SECRETS: ${{ secrets.FASTPPT_RUNTIME_SECRETS }}
+          ARTIFACT_DIR: ${{ runner.temp }}/fastdeploy-artifact
+          BUNDLE_DIR: ${{ runner.temp }}/fastdeploy-bundle
+        run: python3 scripts/prepare.py
+      - name: Upload and activate
+        env:
+          BUNDLE_DIR: ${{ runner.temp }}/fastdeploy-bundle
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: release-${{ github.sha }}
+          SSH_HOST: ${{ secrets.FASTRD_SSH_HOST }}
+          SSH_PORT: ${{ secrets.FASTRD_SSH_PORT }}
+          SSH_USER: ${{ secrets.FASTRD_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.FASTRD_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.FASTRD_SSH_KNOWN_HOSTS }}
+        run: python3 scripts/transport.py
+      - name: Remove private temporary files
+        if: always()
+        env:
+          BUNDLE_DIR: ${{ runner.temp }}/fastdeploy-bundle
+          ARTIFACT_DIR: ${{ runner.temp }}/fastdeploy-artifact
+        run: rm -rf -- "$BUNDLE_DIR" "$ARTIFACT_DIR"

@@ -1,0 +1,112 @@
+.collab-dialog {
+  display: grid;
+  gap: 16px;
+  width: min(560px, 90vw);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 24px;
+  background: var(--color-panel, var(--ui-color-surface));
+  color: var(--color-text, var(--ui-color-text));
+  border-radius: 12px;
+}
+.collab-dialog h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.collab-actions,
+.collab-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.collab-actions {
+  justify-content: flex-end;
+}
+.collab-row {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border, var(--ui-color-border));
+}
+.collab-panel {
+  overflow: auto;
+  padding: 24px;
+  background: var(--color-panel);
+  color: var(--color-text);
+}
+.collab-panel h2 {
+  font-size: 20px;
+}
+.collab-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.collab-tabs [aria-selected='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.collab-thread {
+  padding: 16px;
+  margin: 16px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  display: grid;
+  gap: 12px;
+}
+.collab-thread p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.collab-form {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+}
+.collab-muted {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.collab-error {
+  color: var(--color-danger);
+  white-space: pre-wrap;
+}
+.collab-public {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px;
+  color: var(--color-text);
+  background: var(--color-panel);
+  min-height: 100dvh;
+}
+.collab-public-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 24px;
+}
+.collab-slide {
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  margin: 16px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-panel-raised);
+}
+.collab-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+@media (max-width: 760px) {
+  .collab-public-grid {
+    grid-template-columns: 1fr;
+  }
+  .collab-public {
+    padding: 16px;
+  }
+  .collab-panel {
+    padding: 16px;
+  }
+}

@@ -49,6 +49,7 @@ describe('useEventStream reconnect recovery', () => {
     vi.useFakeTimers()
     FakeWebSocket.instances = []
     vi.stubGlobal('WebSocket', FakeWebSocket)
+    vi.stubGlobal('location', new URL('https://ppt.example.test/workspace?project=owned-project'))
     vi.stubGlobal('localStorage', {
       getItem: () => 'test-token',
       setItem: vi.fn(),
@@ -75,7 +76,7 @@ describe('useEventStream reconnect recovery', () => {
 
     stream.connect()
     const first = FakeWebSocket.instances[0]!
-    expect(first.url).toBe('ws://127.0.0.1:4317/api/v1/events')
+    expect(first.url).toBe('wss://ppt.example.test/api/projects/owned-project/gateway/api/v1/events')
     first.open()
     first.message({ type: 'subscribed', topics: ['workspace'], sequence: 4 })
     expect(onResync).not.toHaveBeenCalled()

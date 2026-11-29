@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { nativeMasterLayoutXml } from '../src/server/master-layout.js'
-import { parseXml } from '../src/server/slide-xml.js'
+import { parseXml } from '../src/core/slide-xml.js'
 
 it('writes independent placeholder geometry and escaped layout names', () => {
   const slot = { index: 0, type: 'title' as const, x: 100, y: 200, width: 3000, height: 400 }

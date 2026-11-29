@@ -35,6 +35,25 @@ async function createStateTree(root: string): Promise<void> {
 }
 
 describe('createStateCleanup', () => {
+  it('retains active owners and pending review evidence under cache pressure',async()=>{
+    const root=await mkdtemp(join(tmpdir(),'fastppt-cache-quota-'))
+    try{
+      const state=join(root,'.fastppt'),exportId='00000000-0000-4000-8000-000000000001'
+      for(const name of ['old','active','review']){await mkdir(join(state,'renders',name),{recursive:true});await writeFile(join(state,'renders',name,'data.bin'),Buffer.alloc(200))}
+      await mkdir(join(state,'exports',exportId),{recursive:true})
+      await writeFile(join(state,'exports',exportId,'job.json'),JSON.stringify({job:{status:'review-required'}}))
+      await writeFile(join(state,'renders/review/manifest.json'),JSON.stringify({capture:{parentJobId:exportId}}))
+      await writeFile(join(state,'renders/active/.fastppt-command-0000.json'),JSON.stringify({pid:process.pid,deadline:Date.now()+60000}))
+      const old=new Date(Date.now()-8*DAY_MS)
+      for(const name of ['old','active','review'])await utimes(join(state,'renders',name),old,old)
+      await utimes(join(state,'exports',exportId),old,old)
+      await createStateCleanup({workspaceRoot:root,renderMaxBytes:1}).sweep()
+      expect(await exists(join(state,'renders/old'))).toBe(false)
+      expect(await exists(join(state,'renders/active'))).toBe(true)
+      expect(await exists(join(state,'renders/review'))).toBe(true)
+      expect(await exists(join(state,'exports',exportId))).toBe(true)
+    }finally{await rm(root,{recursive:true,force:true})}
+  })
   afterEach(() => {
     vi.useRealTimers()
   })

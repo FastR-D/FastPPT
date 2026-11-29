@@ -49,19 +49,17 @@ function textElement(id: string, text: string): Record<string, unknown> {
   }
 }
 
-async function addFullSlideRaster(pptx: ArrayBuffer): Promise<ArrayBuffer> {
-  const zip = await JSZip.loadAsync(pptx)
-  const slide = zip.file('ppt/slides/slide1.xml')
-  if (!slide) throw new Error('slide1.xml is missing')
-  const xml = await slide.async('string')
-  zip.file(
-    'ppt/slides/slide1.xml',
-    xml.replace(
-      '</p:spTree>',
-      '<p:pic><p:spPr><a:xfrm><a:ext cx="12192000" cy="6858000"/></a:xfrm></p:spPr></p:pic></p:spTree>',
-    ),
-  )
-  return zip.generateAsync({ type: 'arraybuffer' })
+function fullSlideRaster(): Record<string, unknown> {
+  return {
+    id: 'photo',
+    kind: 'image',
+    box: { x: 0, y: 0, width: 1280, height: 720 },
+    order: 0,
+    zIndex: 0,
+    opacity: 1,
+    source: { tag: 'img', path: 'root/img' },
+    data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+QWc9WQAAAABJRU5ErkJggg==',
+  }
 }
 
 describe('validateEditablePptx', () => {
@@ -92,21 +90,19 @@ describe('validateEditablePptx', () => {
     )
   })
 
-  it('rejects a full-slide raster even when editable text is present', async () => {
+  it('allows a full-slide photo with native editable text', async () => {
     const rendered = htmlDeckToPresentation(
-      deckWith([textElement('t1', 'Editable title over a photo')]),
+      deckWith([fullSlideRaster(), textElement('t1', 'Editable title over a photo')]),
     )
-    const pptx = await addFullSlideRaster(
-      await rendered.presentation.toArrayBuffer(),
-    )
+    const pptx = await rendered.presentation.toArrayBuffer()
+    const zip = await JSZip.loadAsync(pptx)
+    const xml = await zip.file('ppt/slides/slide1.xml')!.async('string')
+    expect(xml).toContain('<p:pic>')
+    expect(xml).toContain('<a:t>Editable title over a photo</a:t>')
     const report = await validateEditablePptx(pptx, 1)
 
-    expect(report.ok).toBe(false)
-    expect(report.issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ code: 'full-slide-raster' }),
-      ]),
-    )
+    expect(report.ok).toBe(true)
+    expect(report.issues).toEqual([])
   })
 
   it('rejects a non-OOXML payload as an invalid package', async () => {
@@ -128,8 +124,8 @@ describe('validateEditablePptx', () => {
   })
 })
 
-it('allows source pages without text but still rejects lost expected text', async () => {
-  const buffer = await htmlDeckToPresentation(deckWith([])).presentation.toArrayBuffer()
+it('allows full-slide source photos without text but still rejects lost expected text', async () => {
+  const buffer = await htmlDeckToPresentation(deckWith([fullSlideRaster()])).presentation.toArrayBuffer()
   expect((await validateEditablePptx(buffer, 1, [false])).ok).toBe(true)
   expect((await validateEditablePptx(buffer, 1, [true])).issues).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'no-native-text' })]))
   expect((await validateEditablePptx(buffer, 1)).ok).toBe(false)

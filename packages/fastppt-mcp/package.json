@@ -12,7 +12,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
-    "test": "vitest run",
+    "test": "bun --bun run vitest run",
     "format": "prettier --write ."
   },
   "dependencies": {
@@ -27,7 +27,8 @@
     "@fastppt/slidewave": "workspace:*",
     "@fastppt/resources": "workspace:*",
     "@fastppt/animations": "workspace:*",
-    "@fastppt/palettes": "workspace:*"
+    "@fastppt/palettes": "workspace:*",
+    "@fastppt/render-runtime": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

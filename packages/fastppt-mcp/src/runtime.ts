@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import { ManagedSkillInstaller } from '@fastppt/fastppt-skill'
 import { loadThemeRegistry } from '@fastppt/theme-registry'
 import { WorkspaceService } from '@fastppt/workspace'
+import type { RenderRuntimePaths } from '@fastppt/render-runtime'
 
 import { GatewayBrowserCaptureDelegate } from './gateway-delegate.js'
 import { createFastPptMcpServer, FastPptMcpService } from './server.js'
@@ -13,12 +14,13 @@ export async function createFastPptRuntime(options: {
   themesRoot: string
   commonSkillRoot: string
   extractorPath: string
+  renderRuntimePaths?: RenderRuntimePaths
 }) {
   const [workspace, registry] = await Promise.all([
     WorkspaceService.create(options.workspaceRoot),
     loadThemeRegistry(options.themesRoot),
   ])
-  const delegate = new GatewayBrowserCaptureDelegate(workspace.root)
+  const delegate = new GatewayBrowserCaptureDelegate(workspace.root,options.renderRuntimePaths)
   const service = new FastPptMcpService({
     ...options,
     workspace,

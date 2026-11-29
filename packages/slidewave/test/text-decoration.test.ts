@@ -4,7 +4,7 @@ import JSZip from 'jszip'
 import { expect, it } from 'vitest'
 import { HtmlDeckSnapshotSchema } from '../src/snapshot.js'
 import { htmlDeckToPresentation } from '../src/slidev/render.js'
-import { parseXml } from '../src/server/slide-xml.js'
+import { parseXml } from '../src/core/slide-xml.js'
 
 it('preserves independent run cancellation, soft breaks, empty defaults and linked script runs in native XML', async () => {
   const style = { fontFamily: 'Liberation Mono', fontFamilies: { ea: 'Noto Serif SC' }, fontSizePx: 20, fontWeight: 400, fontStyle: 'normal', lineHeightPx: 30, letterSpacingPx: 0, color: { hex: '112233', alpha: 1 }, align: 'left', decoration: ['underline', 'line-through'], direction: 'ltr' }

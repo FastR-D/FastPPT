@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "evidence-comparison",
+      "title": "同口径证据对比",
+      "description": "用 split 左右插槽比较两种方法：相同指标、各自证据、适用边界。",
+      "tags": ["comparison", "对比", "方法", "研究", "evidence"],
+      "kind": "layout",
+      "density": "balanced",
+      "layout": "split",
+      "file": "pages/evidence-comparison.md",
+      "assets": [],
+      "source": "FastPPT academy theme / original composition",
+      "license": "MIT"
+    },
+    {
+      "id": "research-progress",
+      "title": "研究进展与下一步",
+      "description": "用 content 版式按结论、证据、下一步组织组会进展。",
+      "tags": ["progress", "进展", "组会", "计划", "研究"],
+      "kind": "layout",
+      "density": "balanced",
+      "layout": "content",
+      "file": "pages/research-progress.md",
+      "assets": [],
+      "source": "FastPPT academy theme / original composition",
+      "license": "MIT"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import type { HtmlBox, HtmlColor, HtmlGradient, HtmlTextStyle } from '../types'
+import type { HtmlBox, HtmlColor, HtmlGradient, HtmlTextStyle } from '../types.js'
 
 export interface ThemeTextCaptureContext {
   root: HTMLElement

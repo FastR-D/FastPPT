@@ -1,10 +1,11 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { access, lstat, readdir, rm, rmdir, unlink } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { SlidevProcessStateSchema } from '@fastppt/protocol'
@@ -137,12 +138,17 @@ function defaultCommandFactory(
       runnerPath,
       input.entryFile,
       String(port),
-      `/api/v1/preview/p${String(port)}/`,
+      `${process.env.FASTPPT_PREVIEW_PREFIX ?? ""}/api/v1/preview/p${String(port)}/`,
       cacheDirectory,
       themePackageRoot,
     ],
     cwd: dirname(input.entryFile),
-    env: minimalChildEnvironment(process.env),
+    env: {
+      ...minimalChildEnvironment(process.env),
+      NODE_PATH: (createRequire(runnerPath).resolve.paths('@slidev/cli') ?? [])
+        .filter((path) => existsSync(join(path, '@slidev/cli')))
+        .join(delimiter),
+    },
   }
 }
 
@@ -281,7 +287,8 @@ export class SlidevHost {
   readonly #fetch: typeof fetch
   readonly #cacheRoot: string
   readonly #cacheOwner: string
-  #cleanupStarted = false
+  #cleanup: Promise<void> | undefined
+  readonly #starting = new Map<string, Promise<SlidevProcessState>>()
 
   constructor(options: SlidevHostOptions = {}) {
     this.#commandFactory =
@@ -315,11 +322,17 @@ export class SlidevHost {
     return [...this.#processes.values()].map((process) => process.state)
   }
 
-  async start(input: SlidevStartInput): Promise<SlidevProcessState> {
-    if (!this.#cleanupStarted) {
-      this.#cleanupStarted = true
-      await cleanupStaleSlidevCaches(this.#cacheRoot)
-    }
+  start(input: SlidevStartInput): Promise<SlidevProcessState> {
+    const existing = this.#starting.get(input.deckId)
+    if (existing) return existing
+    const pending = this.#start(input)
+    this.#starting.set(input.deckId, pending)
+    void pending.finally(() => this.#starting.delete(input.deckId)).catch(() => {})
+    return pending
+  }
+
+  async #start(input: SlidevStartInput): Promise<SlidevProcessState> {
+    await (this.#cleanup ??= cleanupStaleSlidevCaches(this.#cacheRoot))
     const current = this.#processes.get(input.deckId)
     if (
       current &&
@@ -415,6 +428,7 @@ export class SlidevHost {
   }
 
   async restart(deckId: string): Promise<SlidevProcessState> {
+    await this.#starting.get(deckId)
     const managed = this.#processes.get(deckId)
     if (!managed)
       throw new Error(`Cannot restart unknown Slidev deck: ${deckId}`)
@@ -432,6 +446,7 @@ export class SlidevHost {
   }
 
   async stop(deckId: string): Promise<SlidevProcessState> {
+    await this.#starting.get(deckId)?.catch(() => {})
     const managed = this.#processes.get(deckId)
     if (!managed) return { deckId, status: 'stopped' }
     await this.#terminate(managed)
@@ -455,7 +470,7 @@ export class SlidevHost {
 
   async close(): Promise<void> {
     await Promise.all(
-      [...this.#processes.keys()].map(async (deckId) => this.stop(deckId)),
+      [...new Set([...this.#starting.keys(), ...this.#processes.keys()])].map(async (deckId) => this.stop(deckId)),
     )
   }
 
@@ -502,7 +517,7 @@ export class SlidevHost {
     if (managed.idleTimer) clearTimeout(managed.idleTimer)
     managed.idleTimer = undefined
     managed.expectedExit = true
-    if (managed.child.exitCode !== null || managed.child.signalCode !== null)
+    if (!managed.child.pid || managed.child.pid <= 0 || managed.child.exitCode !== null || managed.child.signalCode !== null)
       return
     managed.child.kill('SIGTERM')
     let exited = await this.#waitForExit(managed.child)

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { nativeListStyleXml, nativeBulletXml, resolveNativeTextStyle, scaleNativeTextStyle, type NativeTextStyle } from '../src/server/native-text-style.js'
-import { parseXml } from '../src/server/slide-xml.js'
+import { nativeListStyleXml, nativeBulletXml, resolveNativeTextStyle, scaleNativeTextStyle, type NativeTextStyle } from '../src/core/native-text-style.js'
+import { parseXml } from '../src/core/slide-xml.js'
 
 const style: NativeTextStyle = {
   fontFamily: 'Base', fontFamilies: { ea: 'CJK' }, fontSize: 24, bold: true,

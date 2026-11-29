@@ -1,3 +1,4 @@
+import {currentProjectAccess} from '../product/permissions'
 import {
   ApprovalRequestSchema,
   UnifiedAgentEventSchema,
@@ -207,6 +208,10 @@ export const useSessionsStore = defineStore('sessions', () => {
     )
   }
 
+  function dedupeSessions(items: readonly SessionSummary[]): SessionSummary[] {
+    return [...new Map(items.map((item) => [item.id, item])).values()]
+  }
+
   function upsertSessionSummary(summary: SessionSummary): void {
     const existing = sessions.value.some((session) => session.id === summary.id)
     sessions.value = existing
@@ -302,7 +307,7 @@ export const useSessionsStore = defineStore('sessions', () => {
           .filter((approval) => approval.harness === selectedHarness.value)
           .map((approval) => approval.sessionId),
       )
-      sessions.value = page.data.map((session) =>
+      sessions.value = dedupeSessions(page.data).map((session) =>
         approvalSessions.has(session.id)
           ? { ...session, status: 'waiting-approval' as const }
           : session,
@@ -356,7 +361,7 @@ export const useSessionsStore = defineStore('sessions', () => {
           .filter((approval) => approval.harness === selectedHarness.value)
           .map((approval) => approval.sessionId),
       )
-      sessions.value = page.data.map((session) =>
+      sessions.value = dedupeSessions(page.data).map((session) =>
         approvalSessions.has(session.id)
           ? { ...session, status: 'waiting-approval' as const }
           : session,
@@ -383,7 +388,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return
       if (isConnectivityError(cause)) {
-        error.value = '无法连接 FastPPT Gateway，正在自动重连…'
+        error.value = '无法连接 云端工作区服务，正在自动重连…'
         retry.schedule(() => {
           if (!signal?.aborted) void load(signal)
         })
@@ -428,7 +433,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     runAudit.value = undefined
     error.value = undefined
     try {
-      await client.resumeSession(selectedHarness.value, sessionId)
+      if(currentProjectAccess.value?.canUseHarness!==false)await client.resumeSession(selectedHarness.value, sessionId)
       const [session, applicationState, latestRunAudit, profile] = await Promise.all([
         client.getSession(selectedHarness.value, sessionId),
         client.getApplicationState(),

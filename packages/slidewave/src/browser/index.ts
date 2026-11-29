@@ -9,3 +9,4 @@ export {
   type SlidewaveCaptureRequest,
   type SlidewavePreviewState,
 } from './protocol.js'
+export { CaptureBridge, isCaptureMessageFromFrame, postCaptureRequest } from './capture-bridge.js'

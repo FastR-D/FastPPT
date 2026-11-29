@@ -3,7 +3,7 @@ import JSZip from 'jszip'
 import { validateTextTabLayout, type TextTabLayout } from '../src/primitives/text-tab-layout.js'
 import { HtmlDeckSnapshotSchema } from '../src/snapshot.js'
 import { htmlDeckToPresentation } from '../src/slidev/render.js'
-import { parseXml } from '../src/server/slide-xml.js'
+import { parseXml } from '../src/core/slide-xml.js'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 

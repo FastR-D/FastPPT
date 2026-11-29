@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "postinstall": "node scripts/postinstall.mjs",
-    "test": "vitest run",
+    "test": "bun --bun run vitest run",
     "format": "prettier --write .",
     "prepack": "pnpm build"
   },
@@ -54,7 +54,6 @@
     "@typescript/ata": "^0.9.8",
     "@vueuse/core": "^15.0.0",
     "@vueuse/math": "^15.0.0",
-    "better-sqlite3": "^13.1.1",
     "ansis": "^4.5.0",
     "chokidar": "^6.0.0",
     "codemirror-theme-vars": "^0.1.1",
@@ -98,7 +97,7 @@
     "ws": "^8.23.0",
     "yaml": "^2.9.1",
     "zod": "catalog:",
-    "@fastppt/fonts": "workspace:*"
+    "playwright": "1.62.1"
   },
   "devDependencies": {
     "@fastppt/config": "workspace:*",
@@ -106,10 +105,15 @@
     "@fastppt/gateway": "workspace:*",
     "@types/node": "catalog:",
     "esbuild": "^0.28.2",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@fastppt/render-runtime": "workspace:*",
+    "@fastppt/render-worker": "workspace:*",
+    "@fastppt/protocol": "workspace:*",
+    "@fastppt/fonts": "workspace:*"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.0.0",
+    "bun": ">=1.4.5"
   },
   "publishConfig": {
     "access": "public"

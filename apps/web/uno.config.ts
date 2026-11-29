@@ -1,7 +1,10 @@
 import { defineConfig, presetIcons, presetWind3 } from 'unocss'
 
+import { presetFastUI, fastUIContent } from '@fastrd/ui-foundation/uno'
+
 export default defineConfig({
-  presets: [presetWind3(), presetIcons()],
+  content: fastUIContent,
+  presets: [presetFastUI(), presetWind3(), presetIcons()],
   shortcuts: {
     'panel-surface':
       'min-h-0 bg-[var(--color-panel)] border-[var(--color-border)]',

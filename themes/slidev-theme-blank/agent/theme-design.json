@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "motionPreset": "static",
+  "foundation": {
+    "colors": {
+      "canvas": "#FFFFFF",
+      "ink": "#111827",
+      "muted": "#6B7280",
+      "primary": "#1F2937",
+      "accent": "#2563EB",
+      "surface": "#F8FAFC",
+      "border": "#E5E7EB"
+    },
+    "typography": {
+      "heading": "Noto Sans SC",
+      "body": "Noto Sans SC",
+      "headingSize": "2.6rem",
+      "bodySize": "1.1rem"
+    },
+    "geometry": {
+      "margin": "2.8rem",
+      "gap": "1.4rem",
+      "radius": "0.8rem",
+      "ruleWidth": "3px"
+    }
+  },
+  "components": [],
+  "layouts": [
+    {
+      "id": "blank",
+      "label": "Blank canvas",
+      "purpose": "Empty full-bleed canvas with no preset structure; the agent composes the whole slide freely with HTML and CSS.",
+      "composition": "centered",
+      "regions": [
+        "canvas"
+      ]
+    },
+    {
+      "id": "cover",
+      "label": "Cover",
+      "purpose": "Optional minimal title slide with only a title and subtitle; the agent controls all styling.",
+      "composition": "cover",
+      "regions": [
+        "title",
+        "subtitle"
+      ]
+    }
+  ],
+  "rules": {
+    "density": "balanced",
+    "imageTreatment": "No preset frame, crop, filter or overlay; the agent decides the treatment per slide.",
+    "maxColorsPerSlide": 6,
+    "requiredLayouts": [],
+    "forbiddenLayouts": []
+  }
+}

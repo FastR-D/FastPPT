@@ -68,13 +68,14 @@ async function reconnect(): Promise<void> {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('location', new URL('http://127.0.0.1:4328/workspace?project=e2e'))
   setActivePinia(createPinia())
   pending = []
   tree = undefined
   vi.stubGlobal('WebSocket', Socket)
   vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
     const url = new URL(input)
-    if (url.pathname === '/api/v1/workspace/files') {
+    if (url.pathname === '/api/projects/e2e/gateway/api/v1/workspace/files') {
       return tree?.promise ?? Promise.resolve(Response.json([]))
     }
     const response = deferred<Response>()

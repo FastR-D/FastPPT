@@ -114,15 +114,6 @@ export default tseslint.config(
     },
   },
   {
-    files: ['themes/slidev-theme-practicum/scripts/browser-smoke.mjs'],
-    languageOptions: {
-      globals: {
-        ...globals.node,
-        ...globals.browser,
-      },
-    },
-  },
-  {
     files: ['themes/slidev-theme-practicum/**/*.{ts,vue}'],
     rules: {
       ...tseslint.configs.disableTypeChecked.rules,

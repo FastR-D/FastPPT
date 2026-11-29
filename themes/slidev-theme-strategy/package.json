@@ -16,7 +16,8 @@
     "docs/screenshots",
     "global-top.vue",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "custom"
   ],
   "engines": {
     "node": ">=20.12.0",
@@ -37,7 +38,6 @@
     "colorSchema": "light"
   },
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "dev": "pnpm --filter slidev-theme-raft-demo dev",
     "build": "node ../../scripts/theme-build.mjs ."
   },

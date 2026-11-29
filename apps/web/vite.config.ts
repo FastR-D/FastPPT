@@ -11,8 +11,13 @@ export default defineConfig({
   },
   server: {
     host: '127.0.0.1',
-    port: 4318,
+    port: 4319,
     strictPort: true,
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:4318', ws: true },
+      '/__slidev': { target: 'http://127.0.0.1:4318', ws: true },
+      '/@server-reactive': { target: 'http://127.0.0.1:4318', ws: true },
+    },
   },
   build: {
     target: 'es2022',

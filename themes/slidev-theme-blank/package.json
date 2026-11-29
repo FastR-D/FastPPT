@@ -1,0 +1,27 @@
+{
+  "name": "slidev-theme-blank",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Blank FastPPT theme: a neutral free canvas for model-designed slides",
+  "keywords": [
+    "slidev-theme",
+    "slidev",
+    "blank"
+  ],
+  "files": [
+    "agent",
+    "layouts",
+    "styles",
+    "custom"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/theme-build.mjs ."
+  },
+  "engines": {
+    "slidev": ">=52.0.0"
+  },
+  "slidev": {
+    "colorSchema": "both"
+  }
+}

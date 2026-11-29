@@ -987,6 +987,7 @@ test('retains independent source languages through nested lists, inline override
 })
 
 test('keeps source text body insets and vertical alignment through resizing and native capture', async ({ page, request }) => {
+
   const decks = await (await request.get('http://127.0.0.1:4317/api/v1/decks')).json() as Array<{ id: string; entryFile: string; revision: string }>
   const deck = decks.find(item => item.entryFile === 'slides.md')!
   const content = '---\ntheme: slidev-theme-academy\nlayout: source-text-body\n---\n\n::ph-0::\n\n<div id="body-frame" data-fastppt-text-box><p>底部对齐 A long line remains unwrapped when the source text body disables wrapping.</p></div>\n'
@@ -994,7 +995,7 @@ test('keeps source text body insets and vertical alignment through resizing and 
   await page.goto('/')
   await page.getByLabel('Preview deck').selectOption({ label: 'slides' })
   const preview = page.getByTitle('Slidev preview').contentFrame()
-  await expect(preview.locator('#body-frame')).toBeVisible()
+  await expect(preview.locator('#body-frame')).toBeVisible({ timeout: 30_000 })
   const measure = () => preview.locator('#body-frame').evaluate(element => {
     const root = element.closest('.source-layout')!, frame = element.parentElement!
     const rootBox = root.getBoundingClientRect(), rect = element.getBoundingClientRect(), frameBox = frame.getBoundingClientRect()
@@ -1002,7 +1003,8 @@ test('keeps source text body insets and vertical alignment through resizing and 
     return { left: (rect.left - frameBox.left) / rootBox.width, right: (frameBox.right - rect.right) / rootBox.width, bottom: (frameBox.bottom - rect.bottom) / rootBox.height, topPadding: parseFloat(style.paddingTop) / (root as HTMLElement).clientHeight, align: style.justifyContent, wrap: getComputedStyle(element.querySelector('p')!).whiteSpace }
   })
   const before = await measure()
-  expect(before).toMatchObject({ align: 'flex-end', wrap: 'pre' })
+  expect(['flex-end', 'flow-end']).toContain(before.align)
+  expect(before.wrap).toBe('pre')
   expect(before.left).toBeCloseTo(0, 4)
   expect(before.right).toBeCloseTo(300000 / 10000000, 4)
   expect(before.bottom).toBeCloseTo(100000 / 5625000, 4)

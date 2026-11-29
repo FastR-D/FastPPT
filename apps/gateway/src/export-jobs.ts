@@ -152,6 +152,7 @@ class WorkspaceSlidewaveExporter implements EditablePptxExporter {
 }
 
 export interface QueueExportInput {
+  captureProvider?: ExportJob['captureProvider']
   themeRules?: ExportJob['themeRules']
   ruleDocument?: ThemeRulesDocument
   deckId: string
@@ -336,6 +337,7 @@ export class ExportJobManager {
       controller: new AbortController(),
       captureTimer: undefined,
       job: ExportJobSchema.parse({
+        captureProvider: input.captureProvider ?? 'legacy-web',
         snapshotVersions: HTML_SNAPSHOT_VERSIONS,
         ...(input.themeRules ? { themeRules: input.themeRules } : {}),
         id,
@@ -404,6 +406,17 @@ export class ExportJobManager {
   get(exportId: string): ExportJob | undefined {
     return this.#jobs.get(exportId)?.job
   }
+  attachCapture(exportId: string, captureJobId: string, captureBinding:NonNullable<ExportJob['captureBinding']>): ExportJob {
+    const queued = this.#jobs.get(exportId)
+    if (!queued) throw new Error('Export job was not found')
+    return this.#update(queued,{captureJobId,captureBinding})
+  }
+  async reviewSource(exportId: string): Promise<string> {
+    const queued = this.#jobs.get(exportId)
+    if (!queued || queued.job.status !== 'review-required') throw new Error('Export is not awaiting review')
+    await this.#verifyRuleArtifact(queued,queued.partialPath)
+    return queued.partialPath
+  }
 
   pendingBrowserCapture(): ExportJob[] {
     return [...this.#jobs.values()]
@@ -414,6 +427,7 @@ export class ExportJobManager {
       )
       .map((job) => ExportJobSchema.parse(job))
   }
+  activeCount():number{return[...this.#jobs.values()].filter(entry=>['queued','running'].includes(entry.job.status)).length}
 
   async download(exportId: string): Promise<{ path: string; name: string }> {
     const queued = this.#jobs.get(exportId)
@@ -588,6 +602,7 @@ export class ExportJobManager {
         .map((kind) => ({ code: 'PPTX_OBJECT_ANIMATION_UNSUPPORTED', message: `Object animation effect is not exported natively: ${kind}.` }))
       this.#update(queued, {
         warnings: [...result.warnings, ...capabilityWarnings, ...animationWarnings],
+        artifactSha256:createHash('sha256').update(await readFile(queued.partialPath)).digest('hex'),
         slideCount: result.slideCount,
         elementCount: result.elementCount,
         qa: result.qa,
@@ -613,6 +628,7 @@ export class ExportJobManager {
         await this.#assertRuleContext(queued)
         queued.controller.signal.throwIfAborted()
       }
+      await this.#assertRuleContext(queued)
       if (queued.input.review) {
         // Visual confirmation gate: keep the partial, wait for explicit approval.
         this.#update(queued, {
@@ -666,13 +682,14 @@ export class ExportJobManager {
   }
 
   async #verifyRuleArtifact(queued: QueuedExport, path: string): Promise<void> {
-    if (!queued.job.themeRules?.digest) return
-    const report = queued.job.themeRules.readback
     const hash = createHash('sha256').update(await readFile(path)).digest('hex')
+    if(queued.job.artifactSha256&&hash!==queued.job.artifactSha256){this.#update(queued,{status:'failed',phase:'failed',downloadUrl:undefined,error:{code:queued.job.themeRules?.digest?'EXPORT_RULE_ARTIFACT_STALE':'EXPORT_ARTIFACT_STALE',message:'PPTX artifact digest changed after export'}});throw new Error('PPTX artifact is stale: digest changed after export')}
     await this.#assertRuleContext(queued).catch(cause => {
       this.#update(queued, { status: 'failed', phase: 'failed', downloadUrl: undefined, error: { code: 'EXPORT_RULE_CONTEXT_STALE', message: cause instanceof Error ? cause.message : String(cause) } })
       throw cause
     })
+    if (!queued.job.themeRules?.digest) return
+    const report = queued.job.themeRules.readback
     const rules = queued.job.themeRules
     const issues = report ? rules.binding ? applyRuleExceptions(report.issues, rules.exceptions ?? [], rules.binding, 'readback') : report.issues.map(({ exception: _exception, ...issue }) => { void _exception; return issue }) : []
     if (queued.input.ruleDocument && themeRulesDigest(queued.input.ruleDocument) === rules.digest && rules.stage === 'post-export' && report && report.status !== 'failed' && !report.error && !issues.some(blockingRuleIssue) && report.sha256 === hash) return
@@ -682,9 +699,10 @@ export class ExportJobManager {
 
   async #assertRuleContext(queued: QueuedExport): Promise<void> {
     const rules = queued.job.themeRules
-    if (!rules) return
+    if(queued.job.captureBinding&&!this.#verifyRuleContext)throw new Error('Capture-bound export requires a live context verifier')
+    if (!rules){if(queued.job.captureBinding)await this.#verifyRuleContext?.(ExportJobSchema.parse(queued.job),queued.input.options);return}
     if (rules.exceptions?.length && (!rules.binding || !this.#verifyRuleContext)) throw new Error('Rule exceptions have no live context verifier')
-    if (!rules.binding) return
+    if (!rules.binding){if(queued.job.captureBinding)await this.#verifyRuleContext?.(ExportJobSchema.parse(queued.job),queued.input.options);return}
     if (rules.binding.deckId !== queued.job.deckId || rules.binding.revision !== rules.revision || rules.binding.ruleDigest !== rules.digest || rules.binding.optionsDigest !== ruleOptionsDigest(queued.input.options)) throw new Error('Frozen rule context does not match the export inputs')
     const issues = applyRuleExceptions(rules.issues, rules.exceptions ?? [], rules.binding, 'export')
     if (issues.some(blockingRuleIssue)) throw new Error('A pre-export rule exception is missing or invalid')

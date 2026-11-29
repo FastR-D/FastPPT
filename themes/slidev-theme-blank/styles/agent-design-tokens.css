@@ -1,0 +1,39 @@
+/* Generated from agent/theme-design.json. Do not hand-edit. */
+:root {
+  --fastppt-design-canvas: #FFFFFF;
+  --fastppt-design-ink: #111827;
+  --fastppt-design-muted: #6B7280;
+  --fastppt-design-primary: #1F2937;
+  --fastppt-design-accent: #2563EB;
+  --fastppt-design-surface: #F8FAFC;
+  --fastppt-design-border: #E5E7EB;
+  --fastppt-design-heading-font: Noto Sans SC;
+  --fastppt-design-body-font: Noto Sans SC;
+  --fastppt-design-heading-size: 2.6rem;
+  --fastppt-design-body-size: 1.1rem;
+  --fastppt-design-margin: 2.8rem;
+  --fastppt-design-gap: 1.4rem;
+  --fastppt-design-radius: 0.8rem;
+  --fastppt-design-rule-width: 3px;
+  --ext-bg: var(--fastppt-design-canvas);
+  --ext-text: var(--fastppt-design-ink);
+  --ext-muted: var(--fastppt-design-muted);
+  --ext-primary: var(--fastppt-design-primary);
+  --ext-accent: var(--fastppt-design-accent);
+  --ext-surface: var(--fastppt-design-surface);
+}
+
+.slidev-layout {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--fastppt-design-margin);
+  background: var(--fastppt-design-canvas);
+  color: var(--fastppt-design-ink);
+  font-family: var(--fastppt-design-body-font), sans-serif;
+  font-size: var(--fastppt-design-body-size);
+}
+
+.slidev-layout h1, .slidev-layout h2, .slidev-layout h3 {
+  font-family: var(--fastppt-design-heading-font), sans-serif;
+  color: var(--fastppt-design-ink);
+}

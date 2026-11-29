@@ -65,6 +65,13 @@ assets/
 
 !packages/animations/manifest.csv
 
+# Theme composition assets are part of the distributable theme source.
+!themes/*/custom/assets/
+!themes/*/custom/assets/**
+
+/bin/
+
+/.fastppt-data/
 !packages/fonts/assets/
 packages/fonts/assets/*
 !packages/fonts/assets/fonts/

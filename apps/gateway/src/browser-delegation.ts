@@ -33,7 +33,7 @@ export class BrowserInspectionManager {
     deckId: string,
     slide: number,
     kind: BrowserInspectionJob['kind'] = 'overflow',
-    context: Pick<BrowserInspectionJob, 'revision' | 'themeId' | 'themeDigest' | 'masterDigest' | 'profileDigest' | 'policy'> = {},
+    context: Pick<BrowserInspectionJob, 'revision' | 'themeId' | 'themeDigest' | 'masterDigest' | 'profileDigest' | 'policy' | 'captureProvider'> = {},
   ): BrowserInspectionJob {
     const job = BrowserInspectionJobSchema.parse({
       id: randomUUID(),
@@ -80,6 +80,11 @@ export class BrowserInspectionManager {
 
   get(id: string): BrowserInspectionJob | undefined {
     return this.#pending.get(id)?.job ?? this.#completed.get(id)
+  }
+
+  fail(id: string, error: string): BrowserInspectionJob | undefined {
+    const job = this.#pending.get(id)?.job
+    return job ? this.#finish({ ...job, status: 'failed', error }) : this.#completed.get(id)
   }
 
   pending(): BrowserInspectionJob[] {

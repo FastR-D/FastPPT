@@ -1,7 +1,7 @@
 import JSZip from 'jszip'
 import { expect, it } from 'vitest'
 import { materializeMasterObjects } from '../src/server/master-objects.js'
-import { parseXml, PRESENTATION_NS } from '../src/server/slide-xml.js'
+import { parseXml, PRESENTATION_NS } from '../src/core/slide-xml.js'
 import type { NativeMasterLayout } from '../src/server/master-layout.js'
 const objects = { canvas: { width: 100, height: 100 }, objects: [{ name: 'Brand', x: 10, y: 20, width: 30, height: 40, text: 'Shared & editable', fontSize: 12 }] }
 it('stores shared objects once in the related master with unique IDs and scaled geometry', async () => {

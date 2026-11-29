@@ -1,3 +1,4 @@
+import {allowsWorkspaceRequest,currentProjectAccess} from '../product/permissions'
 import {
   PaletteSearchResponseSchema,
   PaletteRecommendationSchema,
@@ -79,16 +80,18 @@ import type {
   MasterSnapshotV1,
 } from '@fastppt/protocol'
 
-// 本地 gateway 固定跑在 http://127.0.0.1:4317(见 @fastppt/config 的 loadGatewayConfig)。
-// 部署页(https)访问环回地址属于浏览器允许的 potentially-trustworthy 请求,无需域名/证书配置。
-const GATEWAY_URL = 'http://127.0.0.1:4317'
-
 async function readJson(response: Response): Promise<unknown> {
   return JSON.parse(await response.text()) as unknown
 }
 
 export function resolveGatewayUrl(): string {
-  return GATEWAY_URL
+  const id = new URL(location.href).searchParams.get('project')
+  if (!id) throw new Error('请从管理台打开项目')
+  return `${location.origin}/api/projects/${encodeURIComponent(id)}/gateway`
+}
+
+export function resolveGatewayEndpoint(path: string): URL {
+  return new URL(`${resolveGatewayUrl()}${path}`)
 }
 
 export function useGatewayClient() {
@@ -99,6 +102,7 @@ export function useGatewayClient() {
     schema: z.ZodType<T>,
     init: RequestInit = {},
   ): Promise<T> {
+    if(!allowsWorkspaceRequest(init.method??'GET',path))throw new Error('当前项目为只读模式，此操作需要编辑权限')
     const response = await fetch(`${baseUrl}${path}`, {
       ...init,
       headers: {
@@ -114,7 +118,7 @@ export function useGatewayClient() {
       const error = new Error(
         body.success
           ? body.data.error.message
-          : `Gateway request failed (${response.status})`,
+          : typeof payload==='object' && payload!==null && 'error' in payload && typeof payload.error==='string'?payload.error:`云端工作区请求失败 (${response.status})`,
       )
       Object.assign(error, {
         code: body.success ? body.data.error.code : 'INTERNAL_ERROR',
@@ -369,7 +373,7 @@ export function useGatewayClient() {
     slides: Array<{ slideId: string; anchors: string[] }>
   }> {
     return request(
-      `/api/v1/decks/${encodeURIComponent(deckId)}/identities`,
+      `/api/v1/decks/${encodeURIComponent(deckId)}/${currentProjectAccess.value?.canWrite===false?'ir':'identities'}`,
       z.object({
         deckId: z.string(),
         revision: z.string(),
@@ -377,7 +381,7 @@ export function useGatewayClient() {
           z.object({ slideId: z.string(), anchors: z.array(z.string()) }),
         ),
       }),
-      { method: 'POST' },
+      { method: currentProjectAccess.value?.canWrite===false?'GET':'POST' },
     )
   }
   function getDeckIr(
@@ -494,6 +498,7 @@ export function useGatewayClient() {
         method: 'POST',
         body: JSON.stringify({
           format: 'editable-pptx',
+          captureProvider: 'web',
           outputName,
           review,
           options,
