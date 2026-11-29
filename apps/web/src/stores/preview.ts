@@ -53,7 +53,12 @@ export const usePreviewStore = defineStore('preview', () => {
   let deckRefreshTimer: ReturnType<typeof setTimeout> | undefined
   let previewDesired = true
   const client = useGatewayClient()
-  const previewTopics = ['preview', 'browser-delegation', 'workspace'] as const
+  const previewTopics = [
+    'preview',
+    'browser-delegation',
+    'render-delegation',
+    'workspace',
+  ] as const
 
   const selectedDeck = computed(() =>
     decks.value.find((deck) => deck.id === selectedDeckId.value),
@@ -136,7 +141,10 @@ export const usePreviewStore = defineStore('preview', () => {
         scheduleDeckRefresh()
       return
     }
-    if (event.topic === 'browser-delegation') {
+    if (
+      event.topic === 'browser-delegation' ||
+      event.topic === 'render-delegation'
+    ) {
       const exportRequest = ExportJobSchema.safeParse(event.data)
       if (
         event.type === 'export.capture.requested' &&
@@ -200,8 +208,12 @@ export const usePreviewStore = defineStore('preview', () => {
       )
       if (nextSelection !== selectedDeckId.value) state.value = undefined
       selectedDeckId.value = nextSelection
-      const delegatedExport = applicationState.pendingBrowserExports[0]
-      const delegatedInspection = applicationState.pendingBrowserInspections[0]
+      const delegatedExport =
+        applicationState.pendingWebExports[0] ??
+        applicationState.pendingBrowserExports[0]
+      const delegatedInspection =
+        applicationState.pendingWebInspections[0] ??
+        applicationState.pendingBrowserInspections[0]
       if (delegatedExport) {
         exportJob.value = delegatedExport
         eventStream.setTopics([
@@ -297,8 +309,10 @@ export const usePreviewStore = defineStore('preview', () => {
   let previewOperation = 0
   async function perform(action: 'start' | 'restart' | 'stop'): Promise<void> {
     if (!selectedDeckId.value) return
-    const deckId = selectedDeckId.value, operation = ++previewOperation
-    const current = () => operation === previewOperation && selectedDeckId.value === deckId
+    const deckId = selectedDeckId.value,
+      operation = ++previewOperation
+    const current = () =>
+      operation === previewOperation && selectedDeckId.value === deckId
     previewDesired = action !== 'stop'
     loading.value = true
     error.value = undefined
@@ -309,7 +323,8 @@ export const usePreviewStore = defineStore('preview', () => {
       if (state.value.status === 'failed')
         error.value = state.value.lastError?.message ?? 'Slidev 启动失败'
     } catch (cause) {
-      if (current()) error.value = cause instanceof Error ? cause.message : '预览操作失败'
+      if (current())
+        error.value = cause instanceof Error ? cause.message : '预览操作失败'
     } finally {
       if (current()) loading.value = false
     }
@@ -344,17 +359,20 @@ export const usePreviewStore = defineStore('preview', () => {
 
   let validationRequest = 0
   async function refreshValidation(): Promise<void> {
-    const request = ++validationRequest, deckId = selectedDeckId.value
+    const request = ++validationRequest,
+      deckId = selectedDeckId.value
     if (!selectedDeckId.value) {
       validation.value = undefined
       return
     }
     try {
       const next = await client.validateDeck(selectedDeckId.value)
-      if (request === validationRequest && deckId === selectedDeckId.value) validation.value = next
+      if (request === validationRequest && deckId === selectedDeckId.value)
+        validation.value = next
     } catch (cause) {
-      if (request === validationRequest && deckId === selectedDeckId.value) error.value =
-        cause instanceof Error ? cause.message : '读取主题规则校验失败'
+      if (request === validationRequest && deckId === selectedDeckId.value)
+        error.value =
+          cause instanceof Error ? cause.message : '读取主题规则校验失败'
     }
   }
 

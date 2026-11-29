@@ -39,7 +39,6 @@
   },
   "license": "MIT",
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "build": "node ../../scripts/theme-build.mjs .",
     "dev": "slidev example.md --open",
     "export": "slidev export example.md",

@@ -54,6 +54,8 @@ it('creates a discoverable design theme with rules and Skill, without replacing 
   const created = await createTheme(input)
   expect(created.skillId).toBe('fastppt-theme-test')
   const registry = await loadThemeRegistry(themesRoot)
+  expect(await registry.resolve(input.themeId).custom.search()).toMatchObject({ total: 0 })
+  expect(JSON.parse(await readFile(join(created.themeDir, 'custom/index.json'), 'utf8'))).toEqual({ version: 1, entries: [] })
   expect(registry.resolve(input.themeId).manifest.designSystem).toBeTruthy()
   expect(
     await readFile(join(created.themeDir, 'agent/SKILL.md'), 'utf8'),

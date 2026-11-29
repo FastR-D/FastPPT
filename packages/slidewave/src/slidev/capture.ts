@@ -366,7 +366,7 @@ async function visitElement(
       const right = cssPixels(frameStyle.paddingRight) * transform.scaleX
       if (['marginTop', 'marginRight', 'marginBottom', 'marginLeft'].some(key => cssPixels(style[key as keyof CSSStyleDeclaration] as string) !== 0) || Math.abs(rect.x - frame.x - left) > 1 || Math.abs(rect.width - (frame.width - left - right)) > 1) throw new Error('Explicit text box must fill the source frame content width without extra margins.')
     }
-    const verticalAlign = frameStyle?.justifyContent === 'center' ? 'middle' : frameStyle?.justifyContent === 'flex-end' ? 'bottom' : 'top'
+    const verticalAlign = frameStyle?.justifyContent === 'center' ? 'middle' : ['flex-end', 'flow-end'].includes(frameStyle?.justifyContent ?? '') ? 'bottom' : 'top'
     const textFrame = frameStyle ? {
       insetsPx: { left: cssPixels(frameStyle.paddingLeft) * transform.scaleX, right: cssPixels(frameStyle.paddingRight) * transform.scaleX, top: cssPixels(frameStyle.paddingTop) * transform.scaleY, bottom: cssPixels(frameStyle.paddingBottom) * transform.scaleY },
       wrap: frameStyle.whiteSpace !== 'pre',

@@ -10,4 +10,5 @@ it('renders tables and links while treating executable markup as text', () => {
 it('hides injected instructions from user-facing conversation text', () => {
   expect(userFacingContent('<fastppt-resource-guidance>internal</fastppt-resource-guidance>\n\n<fastppt-session-brief>theme</fastppt-session-brief>\n\n请修改第2页')).toBe('请修改第2页')
   expect(userFacingContent('ordinary content')).toBe('ordinary content')
+  expect(userFacingContent('<fastppt-theme-custom-guidance>custom</fastppt-theme-custom-guidance>\n<fastppt-resource-guidance>resources</fastppt-resource-guidance>\n<fastppt-animation-guidance>motion</fastppt-animation-guidance>\n<fastppt-palette-guidance>palette</fastppt-palette-guidance>\n请修改第2页')).toBe('请修改第2页')
 })

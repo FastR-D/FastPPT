@@ -1,0 +1,21 @@
+{
+  "name": "@fastppt/render-engine",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastppt/gateway": "workspace:*",
+    "@fastppt/config": "workspace:*",
+    "@fastppt/harness-core": "workspace:*",
+    "@fastppt/protocol": "workspace:*",
+    "@fastppt/render-worker": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.0",
+    "typescript": "catalog:"
+  }
+}

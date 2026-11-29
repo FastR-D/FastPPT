@@ -4,7 +4,7 @@ import {
   formatAutoNumber,
   nextNumberingMarker,
 } from '../src/primitives/text-numbering.mjs'
-import { nativeBulletXml } from '../src/server/native-text-style.js'
+import { nativeBulletXml } from '../src/core/native-text-style.js'
 import type { TextBullet } from '../src/primitives/text-bullet.js'
 
 it('formats common DrawingML schemes without wrapping alphabetic numbers at Z', () => {

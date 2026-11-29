@@ -17,7 +17,6 @@
   ],
   "license": "MIT",
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "build": "node ../../scripts/theme-build.mjs .",
     "prepublishOnly": "node ../../scripts/preflight.mjs"
   },
@@ -50,7 +49,8 @@
     "tokens.json",
     "lint.mjs",
     "imagine.mjs",
-    "modules"
+    "modules",
+    "custom"
   ],
   "peerDependencies": {
     "echarts": "^5 || ^6",

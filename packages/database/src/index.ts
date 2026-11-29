@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import BetterSqlite3 from 'better-sqlite3'
+import { Database } from 'bun:sqlite'
 import {
   DeckQualityReportSchema,
   ExportJobSchema,
@@ -11,10 +11,9 @@ import {
   SessionDeckProfileSchema,
   SessionProfileRecordSchema,
 } from '@fastppt/protocol'
-import { drizzle } from 'drizzle-orm/better-sqlite3'
+import { drizzle } from 'drizzle-orm/bun-sqlite'
 
-import type Database from 'better-sqlite3'
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
+import type { BunSQLiteDatabase } from 'drizzle-orm/bun-sqlite'
 import type {
   DeckQualityReport,
   ExportJob,
@@ -28,7 +27,7 @@ import * as schema from './schema.js'
 
 const migrationsDirectory = new URL('../migrations/', import.meta.url)
 
-function applyMigrations(sqlite: Database.Database): void {
+function applyMigrations(sqlite: Database): void {
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       name TEXT PRIMARY KEY NOT NULL,
@@ -128,8 +127,8 @@ interface RunRow {
 }
 
 export interface FastPptDatabase {
-  db: BetterSQLite3Database<typeof schema>
-  sqlite: Database.Database
+  db: BunSQLiteDatabase<typeof schema>
+  sqlite: Database
   healthcheck(): boolean
   recordWorkspace(input: {
     id: string
@@ -212,8 +211,8 @@ export interface FastPptDatabase {
 
 export function createDatabase(filename: string): FastPptDatabase {
   mkdirSync(dirname(filename), { recursive: true })
-  const sqlite = new BetterSqlite3(filename)
-  sqlite.pragma('journal_mode = WAL')
+  const sqlite = new Database(filename, { create: true, strict: true })
+  sqlite.exec('PRAGMA journal_mode = WAL')
   applyMigrations(sqlite)
   const db = drizzle(sqlite, { schema })
   const upsertRun = sqlite.prepare(`
@@ -725,7 +724,7 @@ export function createDatabase(filename: string): FastPptDatabase {
     },
     recordImageRun(run): void {
       const parsed = ImageRunSchema.parse(run)
-      upsertImageRun.run({ ...parsed, payload: JSON.stringify(parsed) })
+      upsertImageRun.run({ id: parsed.id, deckId: parsed.deckId, deckRevision: parsed.deckRevision, slide: parsed.slide, status: parsed.status, createdAt: parsed.createdAt, updatedAt: parsed.updatedAt, payload: JSON.stringify(parsed) })
     },
     getImageRun(imageRunId): ImageRun | undefined {
       const row = selectImageRun.get(imageRunId) as

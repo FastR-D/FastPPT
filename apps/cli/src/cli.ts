@@ -10,14 +10,26 @@ import { loadGatewayConfig } from '@fastppt/config'
 import { CLI_HELP, parseCliArguments } from './arguments.js'
 import { resolveCliRuntimePaths } from './paths.js'
 import { installBundledThemes } from './themes.js'
-import { CORE_HELP, isCoreCommand, parseCoreArguments } from './core-arguments.js'
+import {
+  CORE_HELP,
+  isCoreCommand,
+  parseCoreArguments,
+} from './core-arguments.js'
 import { coreResultFailed, runCoreCommand } from './core.js'
+import {
+  displayResult,
+  humanResult,
+  openArtifact,
+  renderDoctor,
+  NEW_RENDER_COMMANDS,
+} from './render.js'
 
 interface GatewayRuntime {
   version: number
   url: string
   pid: number
   startedAt: string
+  instanceId?: string
 }
 
 async function packageVersion(packageRoot: string): Promise<string> {
@@ -66,7 +78,13 @@ async function readRuntime(
       typeof value.startedAt !== 'string'
     )
       return undefined
-    return value as GatewayRuntime
+    return {
+      version: value.version,
+      url: value.url,
+      pid: value.pid,
+      startedAt: value.startedAt,
+      ...(value.instanceId ? { instanceId: value.instanceId } : {}),
+    }
   } catch {
     return undefined
   }
@@ -250,11 +268,27 @@ async function runDoctor(
 async function runStop(workspaceInput: string, json: boolean): Promise<void> {
   const root = await workspaceDirectory(workspaceInput)
   const status = await gatewayStatus(root)
-  if (!status.runtime || !processExists(status.runtime.pid)) {
+  if (
+    !status.running ||
+    !status.runtime ||
+    !processExists(status.runtime.pid)
+  ) {
     printValue(json ? status : status.message, json)
     process.exitCode = 1
     return
   }
+  const identity = (await requestJson(
+    `${status.runtime.url}/api/v1/runtime/capabilities`,
+  )) as { instanceId?: string; pid?: number; workspaceRoot?: string }
+  if (
+    !status.runtime.instanceId ||
+    identity.instanceId !== status.runtime.instanceId ||
+    identity.pid !== status.runtime.pid ||
+    identity.workspaceRoot !== root
+  )
+    throw new Error(
+      'Gateway identity could not be verified; no process was stopped.',
+    )
   process.kill(status.runtime.pid, 'SIGTERM')
   const deadline = Date.now() + 5_000
   while (Date.now() < deadline && processExists(status.runtime.pid))
@@ -271,37 +305,74 @@ async function runStop(workspaceInput: string, json: boolean): Promise<void> {
   if (!stopped) process.exitCode = 1
 }
 
-async function runDiagnose(workspaceInput: string, json: boolean): Promise<void> {
+async function runDiagnose(
+  workspaceInput: string,
+  json: boolean,
+): Promise<void> {
   const root = await workspaceDirectory(workspaceInput)
   const status = await gatewayStatus(root)
   if (!status.running || !status.runtime) throw new Error(status.message)
   const decks = await requestJson(`${status.runtime.url}/api/v1/decks`)
-  if (!Array.isArray(decks)) throw new Error('Gateway returned an invalid deck list.')
-  const narrationProviders = await requestJson(`${status.runtime.url}/api/v1/narration/providers`)
+  if (!Array.isArray(decks))
+    throw new Error('Gateway returned an invalid deck list.')
+  const narrationProviders = await requestJson(
+    `${status.runtime.url}/api/v1/narration/providers`,
+  )
   const deckList: unknown[] = decks
-  const reports = await Promise.all(deckList.map(async (deck) => {
-    if (!deck || typeof deck !== 'object' || !('id' in deck) || typeof deck.id !== 'string' || !deck.id) return { deck, deckId: 'unknown', error: 'Invalid deck summary.' }
-    const id = deck.id
-    try {
-      return { deck, deckId: id, capabilities: await requestJson(`${status.runtime!.url}/api/v1/decks/${encodeURIComponent(id)}/export-capabilities`) }
-    } catch (cause) {
-      return {
-        deck,
-        deckId: id,
-        error: cause instanceof Error ? cause.message : String(cause),
+  const reports = await Promise.all(
+    deckList.map(async (deck) => {
+      if (
+        !deck ||
+        typeof deck !== 'object' ||
+        !('id' in deck) ||
+        typeof deck.id !== 'string' ||
+        !deck.id
+      )
+        return { deck, deckId: 'unknown', error: 'Invalid deck summary.' }
+      const id = deck.id
+      try {
+        return {
+          deck,
+          deckId: id,
+          capabilities: await requestJson(
+            `${status.runtime!.url}/api/v1/decks/${encodeURIComponent(id)}/export-capabilities`,
+          ),
+        }
+      } catch (cause) {
+        return {
+          deck,
+          deckId: id,
+          error: cause instanceof Error ? cause.message : String(cause),
+        }
       }
-    }
-  }))
-  const human = [`narration: ${JSON.stringify(narrationProviders)}`, ...reports.map((item) => {
-    if ('error' in item) return `${item.deckId}: ERROR ${item.error}`
-    const deckId = item.deckId
-    const capabilities = item.capabilities as { capabilities?: Record<string, string>; warnings?: string[]; blocks?: string[] }
-    const states = Object.entries(capabilities.capabilities ?? {}).map(([name, value]) => `${name}=${value}`).join(' ')
-    const blocks = capabilities.blocks?.length ? ` blocks=${capabilities.blocks.join(',')}` : ''
-    const warnings = capabilities.warnings?.length ? ` warnings=${capabilities.warnings.length}` : ''
-    return `${deckId}: ${states}${blocks}${warnings}`.trim()
-  })].join('\n')
-  printValue(json ? { workspaceRoot: root, narrationProviders, reports } : human, json)
+    }),
+  )
+  const human = [
+    `narration: ${JSON.stringify(narrationProviders)}`,
+    ...reports.map((item) => {
+      if ('error' in item) return `${item.deckId}: ERROR ${item.error}`
+      const deckId = item.deckId
+      const capabilities = item.capabilities as {
+        capabilities?: Record<string, string>
+        warnings?: string[]
+        blocks?: string[]
+      }
+      const states = Object.entries(capabilities.capabilities ?? {})
+        .map(([name, value]) => `${name}=${value}`)
+        .join(' ')
+      const blocks = capabilities.blocks?.length
+        ? ` blocks=${capabilities.blocks.join(',')}`
+        : ''
+      const warnings = capabilities.warnings?.length
+        ? ` warnings=${capabilities.warnings.length}`
+        : ''
+      return `${deckId}: ${states}${blocks}${warnings}`.trim()
+    }),
+  ].join('\n')
+  printValue(
+    json ? { workspaceRoot: root, narrationProviders, reports } : human,
+    json,
+  )
   const blocked = reports.some((report) => {
     if ('error' in report) return true
     const capabilities = report.capabilities
@@ -345,6 +416,7 @@ async function runStart(
     mcpServerEntry: paths.mcpServerEntry,
     mcpRuntimeArgs: [],
     slidevRunnerPath: paths.slidevRunnerPath,
+    ...(paths.controlPath ? { renderControlPath: paths.controlPath } : {}),
   })
   let closing = false
   const shutdown = async (signal: string): Promise<void> => {
@@ -383,9 +455,33 @@ async function main(): Promise<void> {
       return
     }
     const value = await runCoreCommand(input, paths)
-    // Preserve structured results in both modes; --json also structures errors.
-    process.stdout.write(`${JSON.stringify(value, null, 2)}\n`)
+    const newCommand = NEW_RENDER_COMMANDS.has(input.command)
+    process.stdout.write(
+      !input.json && (input.human || newCommand)
+        ? `${humanResult(value)}\n`
+        : `${JSON.stringify(value, null, 2)}\n`,
+    )
+    if (!input.json) {
+      await displayResult(
+        value,
+        typeof input.parameters.display === 'string'
+          ? input.parameters.display
+          : 'auto',
+      )
+    }
+    if (input.parameters.open) {
+      const entry = (value as { artifacts?: { path: string }[] }).artifacts?.[0]
+        ?.path
+      if (entry) openArtifact(entry)
+    }
     if (coreResultFailed(value)) process.exitCode = 1
+    if (
+      value &&
+      typeof value === 'object' &&
+      'status' in value &&
+      value.status === 'cancelled'
+    )
+      process.exitCode = 130
     return
   }
   const input = parseCliArguments(process.argv.slice(2), process.cwd())
@@ -402,7 +498,17 @@ async function main(): Promise<void> {
       await runStatus(input.workspaceRoot, input.json)
       break
     case 'doctor':
-      await runDoctor(input.workspaceRoot, input.json, paths)
+      if (input.scope === 'render') {
+        const value = await renderDoctor(
+          paths,
+          await workspaceDirectory(input.workspaceRoot),
+          input.browserPath,
+        )
+        process.stdout.write(
+          `${input.json ? JSON.stringify(value, null, 2) : value.checks.map((check) => `${check.status}: ${check.name}: ${check.message}`).join('\n')}\n`,
+        )
+        if (!value.ok) process.exitCode = 1
+      } else await runDoctor(input.workspaceRoot, input.json, paths)
       break
     case 'stop':
       await runStop(input.workspaceRoot, input.json)
@@ -416,9 +522,39 @@ async function main(): Promise<void> {
   }
 }
 
+const commandStartedAt = Date.now()
 main().catch((cause: unknown) => {
   const message = cause instanceof Error ? cause.message : String(cause)
-  if (process.argv.includes('--json')) process.stdout.write(`${JSON.stringify({ error: { message } })}\n`)
+  const detail = cause as {
+    code?: string
+    stage?: string
+    retryable?: boolean
+    jobId?: string
+    artifacts?: string[]
+  }
+  const error = {
+    code:
+      typeof detail.code === 'string'
+        ? detail.code
+        : cause instanceof Error &&
+            ['TimeoutError', 'AbortError'].includes(cause.name)
+          ? 'TIMEOUT'
+          : 'COMMAND_FAILED',
+    stage: detail.stage ?? 'command',
+    retryable: detail.retryable ?? false,
+    message,
+    jobId: detail.jobId,
+    artifacts: detail.artifacts,
+  }
+  const argv = process.argv.slice(2),
+    versioned =
+      NEW_RENDER_COMMANDS.has(`${argv[0]} ${argv[1]}`) ||
+      argv.includes('--result-version') ||
+      argv.some((value) => value.startsWith('--result-version='))
+  if (process.argv.includes('--json'))
+    process.stdout.write(
+      `${JSON.stringify(versioned ? { schemaVersion: 1, command: `${argv[0]} ${argv[1]}`, status: detail.code === 'CANCELLED' ? 'cancelled' : 'failed', artifacts: [], verification: { structure: 'unverified', visual: 'unverified', applicationEditing: 'unverified' }, warnings: [], timings: { totalMs: Date.now() - commandStartedAt }, error } : { error })}\n`,
+    )
   else process.stderr.write(`FastPPT command failed: ${message}\n`)
-  process.exitCode = 1
+  process.exitCode = detail.code === 'CANCELLED' ? 130 : 1
 })

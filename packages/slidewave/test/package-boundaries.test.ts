@@ -239,12 +239,12 @@ describe('Slidewave workspace package boundaries', () => {
     )
   })
 
-  it('keeps one conversion algorithm with a platform-specific Node backend', async () => {
+  it('shares one conversion algorithm and portable encoder across browser and Node', async () => {
     const renderSource = await readFile(
       new URL('src/slidev/render.ts', packageRoot),
       'utf8',
     )
-    expect(renderSource).toContain("from '../server/presentation.js'")
+    expect(renderSource).toContain("from '../core/presentation.js'")
     expect(renderSource).not.toContain('FastPPT')
     expect(renderSource.match(/function renderElement/g)).toHaveLength(1)
   })

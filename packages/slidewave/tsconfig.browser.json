@@ -3,14 +3,24 @@
   "compilerOptions": {
     "composite": true,
     "emitDeclarationOnly": true,
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vite/client"
+    ],
     "outDir": ".tsbuild/browser",
     "rootDir": "src"
   },
   "references": [
-    { "path": "./tsconfig.contracts.json" },
-    { "path": "./tsconfig.core.json" }
+    {
+      "path": "./tsconfig.contracts.json"
+    },
+    {
+      "path": "./tsconfig.core.json"
+    }
   ],
   "include": [
     "src/browser/**/*.ts",
@@ -32,6 +42,10 @@
     "src/slidev/themes/**/*.ts",
     "src/slidev/transform.ts",
     "src/slidev/types.ts",
-    "src/snapshot-types.ts"
+    "src/snapshot-types.ts",
+    "src/core/**/*.ts",
+    "src/slidev/render.ts",
+    "src/slidev/render-svg.ts",
+    "src/fonts/font-script.ts"
   ]
 }

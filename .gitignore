@@ -64,3 +64,11 @@ assets/
 /packages/resources/visual-comparison/*-progress.json
 
 !packages/animations/manifest.csv
+
+# Theme composition assets are part of the distributable theme source.
+!themes/*/custom/assets/
+!themes/*/custom/assets/**
+
+/bin/
+
+/.fastppt-data/

@@ -22,7 +22,10 @@ describe('bundled theme installation', () => {
       }),
     ).toEqual({ updated: true, themeCount: 1 })
     await mkdir(join(installed, 'slidev-theme-imported'), { recursive: true })
-    await writeFile(join(installed, 'slidev-theme-imported', 'keep.txt'), 'keep')
+    await writeFile(
+      join(installed, 'slidev-theme-imported', 'keep.txt'),
+      'keep',
+    )
     await writeFile(join(bundled, 'slidev-theme-built-in', 'version.txt'), 'v2')
 
     expect(
@@ -33,10 +36,41 @@ describe('bundled theme installation', () => {
       }),
     ).toEqual({ updated: true, themeCount: 1 })
     expect(
-      await readFile(join(installed, 'slidev-theme-built-in', 'version.txt'), 'utf8'),
+      await readFile(
+        join(installed, 'slidev-theme-built-in', 'version.txt'),
+        'utf8',
+      ),
     ).toBe('v2')
     expect(
-      await readFile(join(installed, 'slidev-theme-imported', 'keep.txt'), 'utf8'),
+      await readFile(
+        join(installed, 'slidev-theme-imported', 'keep.txt'),
+        'utf8',
+      ),
     ).toBe('keep')
+    await writeFile(join(bundled, '.fastppt-bundle-digest'), '1'.repeat(64))
+    await writeFile(
+      join(bundled, 'slidev-theme-built-in/version.txt'),
+      'same-version-update',
+    )
+    expect(
+      await installBundledThemes({
+        bundledThemesRoot: bundled,
+        themesRoot: installed,
+        version: '1.0.1',
+      }),
+    ).toMatchObject({ updated: true })
+    expect(
+      await readFile(
+        join(installed, 'slidev-theme-built-in/version.txt'),
+        'utf8',
+      ),
+    ).toBe('same-version-update')
+    expect(
+      await installBundledThemes({
+        bundledThemesRoot: bundled,
+        themesRoot: installed,
+        version: '1.0.1',
+      }),
+    ).toMatchObject({ updated: false })
   })
 })

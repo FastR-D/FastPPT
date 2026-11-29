@@ -10,6 +10,9 @@ description: Search FastPPT Slidev composition references and logic diagrams, th
 2. Call `search_resources` using two or three semantic terms. Chinese and English
    relationship synonyms are expanded locally. Search summaries are bounded;
    never load the whole catalog into the model context.
+   First check `search_theme_custom` for the confirmed theme and use
+   `read_theme_custom` when a recommended theme composition fits. Migrate its
+   page source and scoped CSS, replacing sample content and copying assets.
 3. Read 2–3 candidates using `read_resource`. Inspect the source page, description,
    licensing, text slots and warnings. `reconstructed` describes the available
    baseline primitives, **not** visual parity or export QA. `needs-review` carries

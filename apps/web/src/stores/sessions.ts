@@ -207,6 +207,10 @@ export const useSessionsStore = defineStore('sessions', () => {
     )
   }
 
+  function dedupeSessions(items: readonly SessionSummary[]): SessionSummary[] {
+    return [...new Map(items.map((item) => [item.id, item])).values()]
+  }
+
   function upsertSessionSummary(summary: SessionSummary): void {
     const existing = sessions.value.some((session) => session.id === summary.id)
     sessions.value = existing
@@ -302,7 +306,7 @@ export const useSessionsStore = defineStore('sessions', () => {
           .filter((approval) => approval.harness === selectedHarness.value)
           .map((approval) => approval.sessionId),
       )
-      sessions.value = page.data.map((session) =>
+      sessions.value = dedupeSessions(page.data).map((session) =>
         approvalSessions.has(session.id)
           ? { ...session, status: 'waiting-approval' as const }
           : session,
@@ -356,7 +360,7 @@ export const useSessionsStore = defineStore('sessions', () => {
           .filter((approval) => approval.harness === selectedHarness.value)
           .map((approval) => approval.sessionId),
       )
-      sessions.value = page.data.map((session) =>
+      sessions.value = dedupeSessions(page.data).map((session) =>
         approvalSessions.has(session.id)
           ? { ...session, status: 'waiting-approval' as const }
           : session,

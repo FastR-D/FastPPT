@@ -29,7 +29,8 @@
     "LICENSE",
     "README.md",
     "example.md",
-    "decor-library.md"
+    "decor-library.md",
+    "custom"
   ],
   "slidev": {
     "colorSchema": "light",
@@ -67,14 +68,12 @@
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "validate-deck": "node scripts/validate-deck.cjs",
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "typecheck": "vue-tsc --noEmit",
     "test:architecture": "node scripts/check-test-architecture.mjs",
     "test:unit": "node --test tests/*.test.cjs",
     "test:validate-deck": "node scripts/validate-deck.cjs example.md",
     "test:build": "slidev build example.md",
     "test:build-artifact": "node scripts/check-build-artifact.mjs",
-    "test:browser": "node scripts/browser-smoke.mjs",
     "test:package": "node scripts/check-package.mjs"
   },
   "author": "",

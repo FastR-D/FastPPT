@@ -16,6 +16,9 @@ describe('FastPPT CLI runtime paths', () => {
       commonSkillRoot: '/package/dist/fastppt-skill',
       mcpServerEntry: '/package/dist/runtime/mcp-server.js',
       slidevRunnerPath: '/package/dist/runner.mjs',
+      gatewayEntry: '/package/dist/runtime/runtime-gateway.js',
+      workerEntry: '/package/dist/runtime/render-worker.js',
+      controlPath: '/package/dist/runtime/render-control.js',
     })
   })
 })

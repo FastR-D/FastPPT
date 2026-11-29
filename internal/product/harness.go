@@ -1,0 +1,193 @@
+package product
+
+import (
+	"bytes"
+	"encoding/json"
+	"golang.org/x/oauth2"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+func (a *App) upstream(r *http.Request, token *oauth2.Token, path string, payload []byte) (*http.Response, error) {
+	target := *a.harness
+	target.Path = strings.TrimRight(target.Path, "/") + "/" + path
+	target.RawQuery = r.URL.RawQuery
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, target.String(), bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	bearer := token.AccessToken
+	if a.harness.Scheme == "http" && os.Getenv("FASTPPT_HARNESS_TOKEN") != "" {
+		bearer = os.Getenv("FASTPPT_HARNESS_TOKEN")
+	}
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	req.Header.Set("Content-Type", "application/json")
+	return (&http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+}
+func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Project, token *oauth2.Token, path string) {
+	if p.Archived {
+		problem(w, 409, "已归档项目不能调用 Harness")
+		return
+	}
+	if strings.ContainsAny(path, "\\%") || strings.Contains(path, "..") || strings.HasSuffix(path, "/") {
+		problem(w, 400, "无效路径")
+		return
+	}
+	parts := strings.Split(path, "/")
+	allowed := path == "info" && r.Method == "GET" || path == "profiles" && r.Method == "GET" || path == "sessions" && (r.Method == "POST" || r.Method == "GET")
+	if len(parts) >= 2 && (parts[0] == "sessions" || parts[0] == "runs") {
+		var exists bool
+		if a.DB.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM product_harness_resources WHERE id=$1 AND project_id=$2 AND kind=$3)", parts[1], p.ID, parts[0]).Scan(&exists) != nil || !exists {
+			problem(w, 404, "会话或任务不属于当前项目")
+			return
+		}
+		allowed = len(parts) == 2 && r.Method == "GET" || parts[0] == "sessions" && len(parts) == 3 && parts[2] == "runs" && r.Method == "POST" || parts[0] == "runs" && len(parts) == 3 && (parts[2] == "events" && r.Method == "GET" || parts[2] == "cancel" && r.Method == "POST") || parts[0] == "runs" && len(parts) == 4 && parts[2] == "artifacts" && r.Method == "GET"
+	}
+	if !allowed {
+		problem(w, 403, "当前产品不开放该 Harness 操作")
+		return
+	}
+	if path == "sessions" && r.Method == "GET" {
+		rows, err := a.DB.QueryContext(r.Context(), "SELECT id FROM product_harness_resources WHERE project_id=$1 AND kind='sessions'", p.ID)
+		if err != nil {
+			problem(w, 503, "会话读取失败")
+			return
+		}
+		defer rows.Close()
+		items := []json.RawMessage{}
+		for rows.Next() {
+			var id string
+			if rows.Scan(&id) != nil {
+				continue
+			}
+			resp, e := a.upstream(r, token, "sessions/"+id, nil)
+			if e != nil {
+				problem(w, 502, "Harness 不可用")
+				return
+			}
+			b, e := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+			resp.Body.Close()
+			if e != nil || resp.StatusCode != 200 {
+				problem(w, 502, "Harness 会话读取失败")
+				return
+			}
+			var envelope struct {
+				Session json.RawMessage `json:"session"`
+			}
+			if json.Unmarshal(b, &envelope) != nil || len(envelope.Session) == 0 {
+				problem(w, 502, "Harness 会话格式无效")
+				return
+			}
+			items = append(items, envelope.Session)
+		}
+		respond(w, 200, items)
+		return
+	}
+	var payload []byte
+	if r.Method == "POST" {
+		var err error
+		payload, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 24<<20))
+		if err != nil {
+			problem(w, 413, "请求过大")
+			return
+		}
+		if path == "sessions" {
+			var in struct {
+				App       string `json:"app"`
+				ProjectID string `json:"projectId"`
+				ProfileID string `json:"profileId"`
+				Title     string `json:"title"`
+			}
+			if json.Unmarshal(payload, &in) != nil || len(in.Title) > 200 {
+				problem(w, 400, "会话参数无效")
+				return
+			}
+			probe := r.Clone(r.Context())
+			probe.Method = "GET"
+			probe.URL.RawQuery = ""
+			resp, err := a.upstream(probe, token, "profiles", nil)
+			if err != nil {
+				problem(w, 502, "Harness 不可用")
+				return
+			}
+			var profiles []struct {
+				ID     string   `json:"id"`
+				Policy string   `json:"policy"`
+				Apps   []string `json:"apps"`
+			}
+			err = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&profiles)
+			resp.Body.Close()
+			valid := false
+			for _, profile := range profiles {
+				if profile.ID == in.ProfileID && profile.Policy == "workspace" {
+					for _, app := range profile.Apps {
+						if app == "fastppt" {
+							valid = true
+						}
+					}
+				}
+			}
+			if err != nil || resp.StatusCode != 200 || !valid {
+				problem(w, 403, "FastPPT 只允许已授权的工作区配置")
+				return
+			}
+			in.App = "fastppt"
+			in.ProjectID = p.ID
+			payload, _ = json.Marshal(in)
+		}
+	}
+	resp, err := a.upstream(r, token, path, payload)
+	if err != nil {
+		problem(w, 502, "Harness 不可用，未切换执行环境")
+		return
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 24<<20+1))
+	if err != nil || len(data) > 24<<20 {
+		problem(w, 502, "Harness 响应超限")
+		return
+	}
+	if r.Method == "POST" && resp.StatusCode >= 200 && resp.StatusCode < 300 && (path == "sessions" || parts[0] == "sessions" && len(parts) == 3) {
+		var item struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(data, &item) != nil || item.ID == "" {
+			problem(w, 502, "Harness 回执无效")
+			return
+		}
+		kind := "sessions"
+		if path != "sessions" {
+			kind = "runs"
+		}
+		if _, err = a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", item.ID, p.ID, kind); err != nil {
+			problem(w, 503, "任务登记失败，请使用相同 requestId 重试")
+			return
+		}
+	}
+	if path == "profiles" && resp.StatusCode == 200 {
+		var profiles []map[string]any
+		if json.Unmarshal(data, &profiles) != nil {
+			problem(w, 502, "配置响应无效")
+			return
+		}
+		visible := []map[string]any{}
+		for _, profile := range profiles {
+			if profile["policy"] == "workspace" {
+				apps, _ := profile["apps"].([]any)
+				for _, app := range apps {
+					if app == "fastppt" {
+						visible = append(visible, profile)
+					}
+				}
+			}
+		}
+		respond(w, 200, visible)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(resp.StatusCode)
+	_, _ = w.Write(data)
+}

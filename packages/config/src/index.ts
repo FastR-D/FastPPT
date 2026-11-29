@@ -15,6 +15,7 @@ export interface GatewayConfig {
   cleanupIntervalMs?: number
   /** Entries older than this age (ms) are removed during a state sweep; default 7d. */
   cleanupMaxAgeMs?: number
+  renderCacheMaxBytes?:number
 }
 
 export function parseWorkspaceArgument(
@@ -61,5 +62,6 @@ export function loadGatewayConfig(
     maxConcurrentRunsPerHarness: 1,
     cleanupIntervalMs: 3_600_000,
     cleanupMaxAgeMs: 7 * 24 * 3_600_000,
+    renderCacheMaxBytes:Number.isSafeInteger(Number(process.env.FASTPPT_RENDER_CACHE_MAX_BYTES))&&Number(process.env.FASTPPT_RENDER_CACHE_MAX_BYTES)>0?Number(process.env.FASTPPT_RENDER_CACHE_MAX_BYTES):2*1024*1024*1024,
   }
 }

@@ -111,7 +111,6 @@ if (
   options.roots.push(
     join(
       dirname(dirname(require.resolve('@fastppt/fonts/registry'))),
-      'assets',
     ),
   )
   const server = await createServer(
@@ -119,6 +118,15 @@ if (
     {
       base: basePath,
       clearScreen: false,
+      plugins: [{
+        name: 'fastppt-installed-dependency-resolution',
+        enforce: 'pre',
+        async resolveId(id, importer) {
+          if (!importer || id.startsWith('.') || id.startsWith('/') || id.startsWith('\0') || id.startsWith('node:')) return null
+          const local = await this.resolve(id, importer, { skipSelf: true })
+          return local ?? this.resolve(id, fileURLToPath(import.meta.url), { skipSelf: true })
+        },
+      }],
       slidev: { markdown: { transforms: { after: preserveTextFrameTabs } } },
       ...(Object.keys(optimizeDependencyAliases).length
         ? {

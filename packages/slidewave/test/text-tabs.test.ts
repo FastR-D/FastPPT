@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { resolveTextTab, validateTextTabs, validateDecimalTab, validateDecimalTabDeclaration, decimalTabCompatibility, type DecimalTab } from '../src/primitives/text-tabs.mjs'
-import { nativeListStyleXml, resolveNativeTextStyle, scaleNativeTextStyle } from '../src/server/native-text-style.js'
+import { nativeListStyleXml, resolveNativeTextStyle, scaleNativeTextStyle } from '../src/core/native-text-style.js'
 import { bindSlidePlaceholder } from '../src/server/placeholder-binding.js'
-import type { NativeTextStyle } from '../src/server/native-text-style.js'
+import type { NativeTextStyle } from '../src/core/native-text-style.js'
 
 it('resolves explicit left stops before the default grid without replacing tabs with spaces', () => {
   const stops = [{ position: 150, align: 'left' as const }, { position: 262.5, align: 'left' as const }]

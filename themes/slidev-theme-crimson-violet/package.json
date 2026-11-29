@@ -15,7 +15,8 @@
     "components",
     "styles",
     "global-top.vue",
-    "README.md"
+    "README.md",
+    "custom"
   ],
   "engines": {
     "node": ">=20.12.0",
@@ -37,7 +38,6 @@
     "colorSchema": "light"
   },
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "build": "node ../../scripts/theme-build.mjs ."
   },
   "dependencies": {

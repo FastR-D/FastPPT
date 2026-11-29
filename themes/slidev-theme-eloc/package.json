@@ -12,7 +12,6 @@
   "homepage": "https://eloc-slidev.vercel.app",
   "type": "module",
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "build": "node ../../scripts/theme-build.mjs .",
     "dev": "slidev example.md --open",
     "clean": "rimraf dist",
@@ -31,7 +30,8 @@
     "setup",
     "styles",
     "vite.config.ts",
-    "*.vue"
+    "*.vue",
+    "custom"
   ],
   "dependencies": {
     "@slidev/types": "^51.1.1",

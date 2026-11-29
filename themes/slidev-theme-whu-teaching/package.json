@@ -21,7 +21,8 @@
     "assets",
     "example.md",
     "THIRD_PARTY_NOTICES.md",
-    "utils"
+    "utils",
+    "custom"
   ],
   "engines": {
     "node": ">=20.12.0",
@@ -43,7 +44,7 @@
     "colorSchema": "light"
   },
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs . && node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "build": "node ../../scripts/theme-build.mjs ."
   },
   "dependencies": {

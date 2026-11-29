@@ -1,6 +1,9 @@
 import '@unocss/reset/tailwind.css'
 import 'virtual:uno.css'
+import '@fastrd/ui-foundation/tokens.css'
+import '@fastrd/ui-foundation/controls.css'
 import '@fastppt/components/styles.css'
+import './fastui.css'
 import { fastpptIconUrl, initializeColorMode } from '@fastppt/components'
 
 import { createPinia } from 'pinia'

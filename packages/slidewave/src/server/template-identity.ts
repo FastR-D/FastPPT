@@ -1,6 +1,6 @@
 import { posix } from 'node:path'
 import type JSZip from 'jszip'
-import { animationShapeIds, parseXml, PRESENTATION_NS } from './slide-xml.js'
+import { animationShapeIds, parseXml, PRESENTATION_NS } from '../core/slide-xml.js'
 import type { NativeMasterLayout } from './master-layout.js'
 import type { HtmlDeckSnapshot } from '../snapshot-types.js'
 import { isFixedObjectOverridden } from './fixed-object-overrides.js'

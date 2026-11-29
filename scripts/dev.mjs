@@ -1,39 +1,24 @@
-import { resolve } from 'node:path'
-
 import { spawnDevProcess, terminateDevProcess } from './dev-process.mjs'
 
-function argumentValue(argv, ...names) {
-  for (const name of names) {
-    const index = argv.indexOf(name)
-    if (index >= 0) return argv[index + 1]
-    const assigned = argv.find((argument) => argument.startsWith(`${name}=`))
-    if (assigned) return assigned.slice(`${name}=`.length)
-  }
-  return undefined
-}
-
-// --dir 是新参数名;--workspace 保留为兼容别名
-const workspace = resolve(
-  argumentValue(process.argv.slice(2), '--dir', '--workspace') ?? process.cwd(),
-)
 const executable = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const serverEnv = {
+  ...process.env,
+  FASTPPT_LISTEN: process.env.FASTPPT_LISTEN ?? '127.0.0.1:4318',
+  FASTPPT_PUBLIC_URL: process.env.FASTPPT_PUBLIC_URL ?? 'http://127.0.0.1:4319',
+  FASTPPT_STATIC_DIR: process.env.FASTPPT_STATIC_DIR ?? 'apps/web/dist',
+}
 const children = [
-  spawnDevProcess(
-    executable,
-    ['--filter', '@fastppt/gateway', 'dev', '--', '--workspace', workspace],
-    { cwd: process.cwd(), env: process.env, stdio: 'inherit' },
-  ),
+  spawnDevProcess('go', ['run', './cmd/fastppt'], {
+    cwd: process.cwd(), env: serverEnv, stdio: 'inherit',
+  }),
   spawnDevProcess(executable, ['--filter', '@fastppt/web', 'dev'], {
-    cwd: process.cwd(),
-    env: process.env,
-    stdio: 'inherit',
+    cwd: process.cwd(), env: process.env, stdio: 'inherit',
   }),
 ]
-
 process.stdout.write(
-  `FastPPT development services are starting for ${workspace}.\n` +
-    `  gateway: http://127.0.0.1:4317\n` +
-    `  web:     http://127.0.0.1:4318\n`,
+  'FastPPT Go product service and web development server are starting.\n' +
+  '  API: http://127.0.0.1:4318\n' +
+  '  Web: http://127.0.0.1:4319\n',
 )
 
 let stopping = false

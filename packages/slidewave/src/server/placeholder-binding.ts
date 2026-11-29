@@ -1,6 +1,6 @@
-import { parseXml, PRESENTATION_NS } from './slide-xml.js'
+import { parseXml, PRESENTATION_NS } from '../core/slide-xml.js'
 import type { NativeMasterLayout } from './master-layout.js'
-import { resolveNativeTextStyle } from './native-text-style.js'
+import { resolveNativeTextStyle } from '../core/native-text-style.js'
 import { validateNativeTextBody } from './native-text-body.js'
 
 /** Bind one top-level native object while retaining its captured content and geometry. */

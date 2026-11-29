@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "three-step-process",
+      "title": "三步推进流程",
+      "description": "用 content-flex 的章节栏和横向三步流程说明输入、处理与交付。",
+      "tags": ["process", "流程", "步骤", "three", "方案"],
+      "kind": "layout",
+      "density": "balanced",
+      "layout": "content-flex",
+      "file": "pages/three-step-process.md",
+      "assets": [],
+      "source": "FastPPT landing theme / original composition",
+      "license": "MIT"
+    },
+    {
+      "id": "decision-comparison",
+      "title": "方案取舍与建议",
+      "description": "用 content-grid 的标题栏和双栏对照说明方案取舍，页底收束建议。",
+      "tags": ["comparison", "对比", "决策", "decision", "方案"],
+      "kind": "layout",
+      "density": "balanced",
+      "layout": "content-grid",
+      "file": "pages/decision-comparison.md",
+      "assets": [],
+      "source": "FastPPT landing theme / original composition",
+      "license": "MIT"
+    }
+  ]
+}

@@ -844,6 +844,8 @@ async function generateTheme(slug, analysis, outDir, sourceName) {
   await mkdir(join(dir, 'styles'), { recursive: true })
   await mkdir(join(dir, 'layouts'), { recursive: true })
   await mkdir(join(dir, 'agent'), { recursive: true })
+  await mkdir(join(dir, 'custom'), { recursive: true })
+  await writeFile(join(dir, 'custom/index.json'), '{"version":1,"entries":[]}\n')
 
   const version = '0.1.0-extracted.1'
   const c = analysis.scheme.colors
@@ -932,7 +934,7 @@ async function generateTheme(slug, analysis, outDir, sourceName) {
     description: `Extracted from an existing PPTX (${sourceName}).`,
     keywords: ['slidev-theme', 'slidev', slug],
     license: 'MIT',
-    files: ['agent', 'layouts', 'components', 'styles', 'setup', 'global-top.vue', 'README.md'],
+    files: ['agent', 'custom', 'layouts', 'components', 'styles', 'setup', 'global-top.vue', 'README.md'],
     engines: { node: '>=20.12.0', slidev: '>=52.0.0' },
     slidev: {
       defaults: {
@@ -950,7 +952,6 @@ async function generateTheme(slug, analysis, outDir, sourceName) {
       colorSchema: 'light',
     },
     scripts: {
-      test: 'node ../../scripts/theme-smoke.mjs .',
       build: 'node ../../scripts/theme-build.mjs .',
     },
     dependencies: { '@fastppt/fonts': 'workspace:*' },

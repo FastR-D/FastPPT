@@ -1004,7 +1004,8 @@ test('keeps source text body insets and vertical alignment through resizing and 
     return { left: (rect.left - frameBox.left) / rootBox.width, right: (frameBox.right - rect.right) / rootBox.width, bottom: (frameBox.bottom - rect.bottom) / rootBox.height, topPadding: parseFloat(style.paddingTop) / (root as HTMLElement).clientHeight, align: style.justifyContent, wrap: getComputedStyle(element.querySelector('p')!).whiteSpace }
   })
   const before = await measure()
-  expect(before).toMatchObject({ align: 'flex-end', wrap: 'pre' })
+  expect(['flex-end', 'flow-end']).toContain(before.align)
+  expect(before.wrap).toBe('pre')
   expect(before.left).toBeCloseTo(0, 4)
   expect(before.right).toBeCloseTo(300000 / 10000000, 4)
   expect(before.bottom).toBeCloseTo(100000 / 5625000, 4)

@@ -98,6 +98,11 @@ function fixture(
     }) => Query
     onLog?: NonNullable<ConstructorParameters<typeof ClaudeAdapter>[0]>['onLog']
     environment?: NodeJS.ProcessEnv
+    sdk?: Partial<
+      NonNullable<
+        NonNullable<ConstructorParameters<typeof ClaudeAdapter>[0]>['sdk']
+      >
+    >
   } = {},
 ): ClaudeAdapter {
   return new ClaudeAdapter({
@@ -122,6 +127,7 @@ function fixture(
               uuid: 'result-1',
             })
           })),
+      ...options.sdk,
     },
   })
 }
@@ -166,6 +172,38 @@ describe('ClaudeAdapter', () => {
       harness: 'claude',
       sessionId: '22222222-2222-4222-8222-222222222222',
     })
+  })
+
+  it('lists a pending session once after the SDK has persisted it', async () => {
+    let persisted = false
+    let pendingId = ''
+    const claude = fixture({
+      sdk: {
+        listSessions: () =>
+          Promise.resolve(
+            persisted ? [{ ...session, sessionId: pendingId }] : [],
+          ),
+        getSessionInfo: (sessionId) =>
+          Promise.resolve(
+            persisted && sessionId === pendingId
+              ? { ...session, sessionId }
+              : undefined,
+          ),
+      },
+    })
+    const created = await claude.createSession({
+      cwd: process.cwd(),
+      title: 'New deck',
+    })
+    pendingId = created.sessionId
+
+    const before = await claude.listSessions({ cwd: process.cwd() })
+    expect(before.data.map((entry) => entry.id)).toEqual([pendingId])
+
+    persisted = true
+    const after = await claude.listSessions({ cwd: process.cwd() })
+    expect(after.data.map((entry) => entry.id)).toEqual([pendingId])
+    expect(after.nextCursor).toBeNull()
   })
 
   it('creates a reserved session and passes explicit skill invocation options', async () => {
@@ -223,6 +261,33 @@ describe('ClaudeAdapter', () => {
       allowDangerouslySkipPermissions: true,
     })
     expect(capturedOptions).not.toHaveProperty('resume')
+  })
+
+  it('continues a persisted session with resume and without sessionId', async () => {
+    let capturedOptions: Options | undefined
+    const claude = fixture({
+      queryFactory(input) {
+        capturedOptions = input.options
+        return queryFrom(async function* () {
+          await Promise.resolve()
+          yield message({
+            type: 'result',
+            subtype: 'success',
+            session_id: session.sessionId,
+            uuid: 'result-resume',
+          })
+        })
+      },
+    })
+    for await (const _event of claude.sendMessage({
+      sessionId: session.sessionId,
+      cwd: process.cwd(),
+      content: 'Continue the deck',
+      attachments: [],
+    }))
+      void _event
+    expect(capturedOptions).toMatchObject({ resume: session.sessionId })
+    expect(capturedOptions).not.toHaveProperty('sessionId')
   })
 
   it('forwards SDK stderr with run context', async () => {

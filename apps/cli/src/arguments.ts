@@ -10,6 +10,8 @@ export interface CliArguments {
   json: boolean
   help: boolean
   version: boolean
+  scope?: 'render'
+  browserPath?: string
 }
 
 function portNumber(value: string | undefined, option: string): number {
@@ -31,6 +33,8 @@ export function parseCliArguments(
   let help = false
   let version = false
   let commandSeen = false
+  let scope: 'render' | undefined
+  let browserPath: string | undefined
 
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index]
@@ -48,6 +52,12 @@ export function parseCliArguments(
     else if (argument === '--open') open = true
     else if (argument === '--no-open') open = false
     else if (argument === '--json') json = true
+    else if (argument === '--scope' || argument === '--browser-path') {
+      const value = argv[++index]
+      if (!value) throw new Error(`${argument} requires a value`)
+      if (argument === '--scope') { if (value !== 'render') throw new Error('--scope must be render'); scope = value }
+      else browserPath = resolve(cwd, value)
+    }
     else if (argument === '--dir' || argument === '--workspace') {
       const value = argv[index + 1]
       if (!value || value.startsWith('-'))
@@ -76,6 +86,8 @@ export function parseCliArguments(
     json,
     help,
     version,
+    ...(scope ? { scope } : {}),
+    ...(browserPath ? { browserPath } : {}),
   }
 }
 

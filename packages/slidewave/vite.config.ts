@@ -21,7 +21,7 @@ export default defineConfig({
         'native-animation': resolve(import.meta.dirname, 'src/server/native-animation.ts'),
         'native-motion': resolve(import.meta.dirname, 'src/primitives/native-motion.mjs'),
         'text-kerning': resolve(import.meta.dirname, 'src/primitives/text-kerning.mjs'),
-        xml: resolve(import.meta.dirname, 'src/server/slide-xml.ts'),
+        xml: resolve(import.meta.dirname, 'src/core/slide-xml.ts'),
         core: resolve(import.meta.dirname, 'src/index.ts'),
         'motion-schedule': resolve(import.meta.dirname, 'src/primitives/motion-schedule.ts'),
         'diagram-layout': resolve(
@@ -29,6 +29,7 @@ export default defineConfig({
           'src/primitives/diagram-layout.ts',
         ),
         snapshot: resolve(import.meta.dirname, 'src/snapshot.ts'),
+        'browser/export': resolve(import.meta.dirname, 'src/browser/export.ts'),
         'browser/index': resolve(import.meta.dirname, 'src/browser/index.ts'),
         'browser/runtime': resolve(
           import.meta.dirname,

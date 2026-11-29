@@ -1,7 +1,7 @@
 import { posix } from 'node:path'
 import type JSZip from 'jszip'
 import { nativeMasterLayoutXml, type NativeMasterLayout } from './master-layout.js'
-import { parseXml, PRESENTATION_NS } from './slide-xml.js'
+import { parseXml, PRESENTATION_NS } from '../core/slide-xml.js'
 
 /** Shared fixed objects belong to the master, once per group. */
 export async function materializeMasterObjects(zip: JSZip, layouts: readonly NativeMasterLayout[], paths: Map<string, string>, canvas?: { width: number; height: number }): Promise<void> {

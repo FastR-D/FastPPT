@@ -4,9 +4,9 @@ import { validateTextBaseline, type TextBaseline } from '../primitives/text-base
 import { validateTextLanguages, type TextLanguages } from '../primitives/text-language.mjs'
 import { validateTextDecorations, type TextDecorations } from '../primitives/text-decoration.mjs'
 import { validateTextLetterSpacing, type TextLetterSpacing } from '../primitives/text-letter-spacing.mjs'
-import { nativeListStyleXml, scaleNativeTextStyle, type NativeTextStyle } from './native-text-style.js'
+import { nativeListStyleXml, scaleNativeTextStyle, type NativeTextStyle } from '../core/native-text-style.js'
 import { nativeTextBodyXml, scaleNativeTextBody, type NativeTextBody } from './native-text-body.js'
-export type { NativeTextStyle } from './native-text-style.js'
+export type { NativeTextStyle } from '../core/native-text-style.js'
 export type { NativeTextBody } from './native-text-body.js'
 
 export interface NativeMasterLayout {

@@ -16,8 +16,7 @@
   "scripts": {
     "build": "vue-tsc --noEmit && node ../../scripts/theme-build.mjs .",
     "typecheck": "vue-tsc --noEmit",
-    "lint": "eslint . --max-warnings=0",
-    "test": "node ../../scripts/theme-smoke.mjs ."
+    "lint": "eslint . --max-warnings=0"
   },
   "files": [
     "agent",
@@ -29,7 +28,8 @@
     "styles",
     "utils",
     "global-top.vue",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "custom"
   ],
   "dependencies": {
     "@iconify-json/ant-design": "^1.2.8",

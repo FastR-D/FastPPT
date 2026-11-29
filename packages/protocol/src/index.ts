@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CaptureBindingSchema } from './render.js'
 import {
   AnimationDocumentV1Schema,
   SpeakerNotesDocumentV1Schema,
@@ -494,6 +495,8 @@ export type RegisterImageAssetRequest = z.infer<
 >
 
 export const CreateExportRequestSchema = z.object({
+  captureProvider: z.enum(['headless', 'web', 'legacy-web']).default('legacy-web'),
+  deadline: z.number().optional(),
   format: z.literal('editable-pptx'),
   outputName: z.string().min(1).max(160),
   /** Require an explicit visual confirmation before the export is published. */
@@ -682,6 +685,10 @@ export const ExportObjectReportSchema = z.object({
 })
 
 export const ExportJobSchema = z.object({
+  artifactSha256:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  captureBinding:CaptureBindingSchema.optional(),
+  captureJobId: z.string().uuid().optional(),
+  captureProvider: z.enum(['headless', 'web', 'legacy-web']).optional(),
   snapshotVersions: z.array(z.union([z.literal(1), z.literal(2)])).min(1).optional(),
   themeRules: z.object({
     revision: z.string().min(1), digest: z.string().nullable(),
@@ -773,6 +780,7 @@ export const BrowserInspectionKindSchema = z.enum(['overflow', 'quality'])
 export type BrowserInspectionKind = z.infer<typeof BrowserInspectionKindSchema>
 
 export const BrowserInspectionJobSchema = z.object({
+  captureProvider: z.enum(['headless', 'web', 'legacy-web']).optional(),
   id: z.string().uuid(),
   deckId: z.string().min(1),
   slide: z.number().int().positive(),
@@ -954,6 +962,8 @@ export const ApplicationStateSchema = z.object({
   pendingApprovals: z.array(ApprovalRequestSchema),
   pendingBrowserExports: z.array(ExportJobSchema).default([]),
   pendingBrowserInspections: z.array(BrowserInspectionJobSchema).default([]),
+  pendingWebExports: z.array(ExportJobSchema).default([]),
+  pendingWebInspections: z.array(BrowserInspectionJobSchema).default([]),
 })
 export type ApplicationState = z.infer<typeof ApplicationStateSchema>
 
@@ -1089,6 +1099,8 @@ export const DeckValidationResultSchema = z.object({
 export type DeckValidationResult = z.infer<typeof DeckValidationResultSchema>
 
 export const DeckQualityReportSchema = z.object({
+  dependenciesDigest:z.string().optional(),
+  inspectedPages:z.array(z.number().int().positive()).optional(),
   version: z.literal(1),
   deckId: z.string().min(1),
   revision: z.string().min(1),
@@ -1166,3 +1178,5 @@ export const CreativeAnimationSummarySchema = z.object({
 export type CreativeAnimationSummary=z.infer<typeof CreativeAnimationSummarySchema>
 export const CreativeAnimationSearchSchema=z.object({total:z.number(),offset:z.number(),limit:z.number(),items:z.array(CreativeAnimationSummarySchema)})
 export const CreativeAnimationDetailSchema=z.object({resource:CreativeAnimationSummarySchema,motion:AnimationDocumentV1Schema,markdown:z.string()})
+
+export * from './render.js'

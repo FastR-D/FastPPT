@@ -27,7 +27,8 @@
     "@fastppt/slidewave": "workspace:*",
     "@fastppt/resources": "workspace:*",
     "@fastppt/animations": "workspace:*",
-    "@fastppt/palettes": "workspace:*"
+    "@fastppt/palettes": "workspace:*",
+    "@fastppt/render-runtime": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

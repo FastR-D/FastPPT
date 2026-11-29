@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { basename, dirname, resolve } from 'node:path'
+import { basename, dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
@@ -26,10 +26,12 @@ const input = z
   })
 
 const moduleDirectory = dirname(fileURLToPath(import.meta.url))
+const runtimeDirectory=argument('--runtime-gateway')?dirname(resolve(argument('--runtime-gateway')!)):basename(moduleDirectory)==='runtime'?moduleDirectory:undefined
 const runtime = await createFastPptRuntime({
   workspaceRoot: resolve(input.workspaceRoot),
   themesRoot: resolve(input.themesRoot),
   commonSkillRoot: resolve(input.commonSkillRoot),
+  ...(runtimeDirectory?{renderRuntimePaths:{gatewayEntry:resolve(argument('--runtime-gateway')??join(runtimeDirectory,'runtime-gateway.js')),workerEntry:resolve(argument('--render-worker')??join(runtimeDirectory,'render-worker.js')),controlPath:resolve(argument('--render-control')??join(runtimeDirectory,'render-control.js')),themesRoot:resolve(input.themesRoot),commonSkillRoot:resolve(input.commonSkillRoot),mcpServerEntry:fileURLToPath(import.meta.url),slidevRunnerPath:resolve(runtimeDirectory,'../runner.mjs')}}:{}),
   extractorPath: resolve(
     moduleDirectory,
     basename(moduleDirectory) === 'runtime'

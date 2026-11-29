@@ -1,4 +1,4 @@
-import { parseXml } from '../server/slide-xml.js'
+import { parseXml } from '../core/slide-xml.js'
 const DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 /** Explicit theme faces. Empty script faces require language-specific resolution. */
 export function themeFontAliases(xml: string): Map<string, string> {

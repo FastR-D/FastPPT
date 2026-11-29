@@ -79,16 +79,18 @@ import type {
   MasterSnapshotV1,
 } from '@fastppt/protocol'
 
-// 本地 gateway 固定跑在 http://127.0.0.1:4317(见 @fastppt/config 的 loadGatewayConfig)。
-// 部署页(https)访问环回地址属于浏览器允许的 potentially-trustworthy 请求,无需域名/证书配置。
-const GATEWAY_URL = 'http://127.0.0.1:4317'
-
 async function readJson(response: Response): Promise<unknown> {
   return JSON.parse(await response.text()) as unknown
 }
 
 export function resolveGatewayUrl(): string {
-  return GATEWAY_URL
+  const id = new URL(location.href).searchParams.get('project')
+  if (!id) throw new Error('请从管理台打开项目')
+  return `${location.origin}/api/projects/${encodeURIComponent(id)}/gateway`
+}
+
+export function resolveGatewayEndpoint(path: string): URL {
+  return new URL(`${resolveGatewayUrl()}${path}`)
 }
 
 export function useGatewayClient() {
@@ -494,6 +496,7 @@ export function useGatewayClient() {
         method: 'POST',
         body: JSON.stringify({
           format: 'editable-pptx',
+          captureProvider: 'web',
           outputName,
           review,
           options,

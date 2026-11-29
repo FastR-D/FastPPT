@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { bindSlidePlaceholder } from '../src/server/placeholder-binding.js'
-import { PRESENTATION_NS, parseXml } from '../src/server/slide-xml.js'
+import { PRESENTATION_NS, parseXml } from '../src/core/slide-xml.js'
 const slot = { index: 2, type: 'title' as const, x: 0, y: 0, width: 100, height: 100 }
 const xml = `<p:sld xmlns:p="${PRESENTATION_NS}"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="7"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody>Content</p:txBody></p:sp></p:spTree></p:cSld></p:sld>`
 it('adds placeholder linkage without changing content or object geometry', () => {

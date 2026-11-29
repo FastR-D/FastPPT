@@ -38,8 +38,9 @@ export async function createTheme(input: {
   // Exclusive directory creation prevents replacement of existing user themes.
   await mkdir(themeDir)
   try {
-    for (const directory of ['agent', 'styles', 'layouts'])
+    for (const directory of ['agent', 'styles', 'layouts', 'custom'])
       await mkdir(join(themeDir, directory))
+    await writeFile(join(themeDir, 'custom/index.json'), '{"version":1,"entries":[]}\n')
     await writeFile(
       join(themeDir, 'package.json'),
       `${JSON.stringify({ name: themeId, version: '0.1.0', type: 'module', keywords: ['slidev-theme'], slidev: { colorSchema: 'both' }, engines: { slidev: '>=52.0.0' } }, null, 2)}\n`,

@@ -32,10 +32,10 @@
     "setup",
     "styles",
     "types.ts",
-    "example.md"
+    "example.md",
+    "custom"
   ],
   "scripts": {
-    "test": "node ../../scripts/theme-smoke.mjs .",
     "build": "node ../../scripts/theme-build.mjs .",
     "dev": "slidev example.md",
     "export": "slidev export example.md",

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:http'
@@ -25,6 +26,23 @@ async function temporaryRoot() {
 }
 
 describe('core arguments and outcomes', () => {
+  it('maps theme composition search and reads onto shared core tools', () => {
+    expect(TOOL_COMMANDS['theme custom-search']).toBe('search_theme_custom')
+    expect(TOOL_COMMANDS['theme custom-read']).toBe('read_theme_custom')
+    expect(
+      parseCoreArguments(
+        [
+          'theme',
+          'custom-read',
+          '--theme',
+          'slidev-theme-academy',
+          '--id',
+          'evidence-comparison',
+        ],
+        '/work',
+      ).parameters,
+    ).toEqual({ themeId: 'slidev-theme-academy', id: 'evidence-comparison' })
+  })
   it('parses named options, JSON files, workspace paths and generic calls', () => {
     expect(
       parseCoreArguments(
@@ -113,6 +131,21 @@ describe('CLI core service integration', () => {
   it('dispatches generation and queries the same session through the workspace Gateway', async () => {
     const root = await temporaryRoot()
     const received: Array<{ path: string; body: unknown }> = []
+    const identity = {
+      instanceId: 'test-instance',
+      workspaceId: createHash('sha256').update(root).digest('hex').slice(0, 20),
+      workspaceRoot: root,
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      protocolVersion: 1,
+    }
+    await mkdir(join(root, 'bundled'))
+    await writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({ version: 'test' }),
+    )
+    let sessionState = 'running',
+      runState = 'running'
     const server = createServer((request, response) => {
       void (async () => {
         let body = ''
@@ -124,9 +157,15 @@ describe('CLI core service integration', () => {
         response.setHeader('content-type', 'application/json')
         response.end(
           JSON.stringify(
-            request.url === '/api/v1/sessions'
-              ? { sessionId: 'session-1' }
-              : { runId: 'run-1', status: 'running' },
+            request.url === '/api/v1/runtime/capabilities'
+              ? identity
+              : request.url?.includes('/runtime/leases')
+                ? { id: 'lease' }
+                : request.url === '/api/v1/sessions'
+                  ? { sessionId: 'session-1' }
+                  : request.url === '/api/v1/sessions/codex/session-1'
+                    ? { summary: { status: sessionState } }
+                    : { runId: 'run-1', status: runState },
           ),
         )
       })().catch((error: Error) => response.destroy(error))
@@ -137,12 +176,18 @@ describe('CLI core service integration', () => {
       await mkdir(join(root, '.fastppt/runtime'), { recursive: true })
       await writeFile(
         join(root, '.fastppt/runtime/gateway.json'),
-        JSON.stringify({ version: 1, url: `http://127.0.0.1:${address.port}` }),
+        JSON.stringify({
+          version: 1,
+          url: `http://127.0.0.1:${address.port}`,
+          ...identity,
+          renderToken: 'test',
+          temporary: false,
+        }),
       )
       const paths = {
-        packageRoot: '',
-        bundledThemesRoot: '',
-        themesRoot: '',
+        packageRoot: root,
+        bundledThemesRoot: join(root, 'bundled'),
+        themesRoot: join(root, 'themes'),
         commonSkillRoot: '',
         mcpServerEntry: '',
         slidevRunnerPath: '',
@@ -164,11 +209,13 @@ describe('CLI core service integration', () => {
         status: 'started',
         run: { runId: 'run-1' },
       })
-      expect(received[0]).toMatchObject({
+      expect(
+        received.find((item) => item.path === '/api/v1/sessions'),
+      ).toMatchObject({
         path: '/api/v1/sessions',
         body: { harness: 'codex', cwd: root },
       })
-      expect(received[1]).toEqual({
+      expect(received.find((item) => item.path.endsWith('/messages'))).toEqual({
         path: '/api/v1/sessions/codex/session-1/messages',
         body: { content: 'Create the deck' },
       })
@@ -181,16 +228,63 @@ describe('CLI core service integration', () => {
           paths,
         ),
       ).toMatchObject({
-        session: { status: 'running' },
+        session: { summary: { status: 'running' } },
         run: { runId: 'run-1' },
       })
+      sessionState = 'waiting-approval'
+      expect(
+        await runCoreCommand(
+          parseCoreArguments(
+            ['session', 'wait', '--session', 'session-1'],
+            root,
+          ),
+          paths,
+        ),
+      ).toMatchObject({ status: 'needs-input' })
+      sessionState = 'idle'
+      runState = 'completed'
+      expect(
+        await runCoreCommand(
+          parseCoreArguments(
+            ['session', 'wait', '--session', 'session-1'],
+            root,
+          ),
+          paths,
+        ),
+      ).toMatchObject({ status: 'completed' })
+      sessionState = 'failed'
+      runState = 'failed'
+      expect(
+        await runCoreCommand(
+          parseCoreArguments(
+            ['session', 'wait', '--session', 'session-1'],
+            root,
+          ),
+          paths,
+        ),
+      ).toMatchObject({ status: 'failed' })
+      sessionState = 'running'
+      runState = 'running'
+      await expect(
+        runCoreCommand(
+          parseCoreArguments(
+            ['session', 'wait', '--session', 'session-1', '--timeout', '50'],
+            root,
+          ),
+          paths,
+        ),
+      ).rejects.toMatchObject({ code: 'TIMEOUT' })
       await writeFile(
         join(root, '.fastppt/runtime/gateway.json'),
-        JSON.stringify({ version: 1, url: 'https://example.com' }),
+        JSON.stringify({
+          version: 1,
+          url: `http://127.0.0.1:${address.port}`,
+          ...identity,
+          instanceId: 'wrong',
+          renderToken: 'test',
+        }),
       )
-      await expect(runCoreCommand(input, paths)).rejects.toThrow(
-        'Invalid workspace Gateway',
-      )
+      await expect(runCoreCommand(input, paths)).rejects.toThrow('identity')
     } finally {
       await new Promise<void>((done, reject) =>
         server.close((error) => (error ? reject(error) : done())),
@@ -234,6 +328,30 @@ describe('CLI core service integration', () => {
     expect(
       tools.tools.find((tool) => tool.name === 'create_theme')?.inputSchema,
     ).toBeTruthy()
+    expect(
+      await run([
+        'theme',
+        'custom-search',
+        '--theme',
+        'slidev-theme-academy',
+        '--query',
+        '对比',
+      ]),
+    ).toMatchObject({
+      themeId: 'slidev-theme-academy',
+      total: 1,
+      items: [{ id: 'evidence-comparison' }],
+    })
+    const custom = (await run([
+      'theme',
+      'custom-read',
+      '--theme',
+      'slidev-theme-academy',
+      '--id',
+      'evidence-comparison',
+    ])) as { markdown: string; resource: { layout: string } }
+    expect(custom.resource.layout).toBe('split')
+    expect(custom.markdown).toContain('::left::')
     const written = (await run([
       'deck',
       'write',
@@ -262,7 +380,7 @@ describe('CLI core service integration', () => {
       revision: written.revision,
     })
     const installed = (await run(['skills', 'install'])) as {
-      statuses: Array<{ skillId: string; state: string }>
+      statuses: Array<{ skillId: string; kind: string; state: string }>
     }
     expect(
       installed.statuses.filter(
@@ -271,9 +389,12 @@ describe('CLI core service integration', () => {
           item.skillId === 'fastppt-ppt-generate',
       ),
     ).toHaveLength(4)
-    expect(installed.statuses.every((item) => item.state === 'installed')).toBe(
-      true,
-    )
+    expect(
+      installed.statuses.every(
+        (item) =>
+          item.state === (item.kind === 'theme' ? 'on-demand' : 'installed'),
+      ),
+    ).toBe(true)
     expect(
       await readFile(
         join(workspaceRoot, '.agents/skills/fastppt/references/cli.md'),

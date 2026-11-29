@@ -113,12 +113,17 @@ class RealExporter implements EditablePptxExporter {
     const result = await writeEditablePptx(input.snapshot, input.outputPath, {
       embedFonts: false,
       masterLayoutDefinitions: this.actual,
-      slideLayouts: ['cover'],
+      ...(this.actual.length ? { slideLayouts: ['cover'] } : {}),
     })
     return { ...result, outputPath: input.outputPath }
   }
 }
-async function run(rules = document, actual = definitions, review = false) {
+async function run(
+  rules = document,
+  actual = definitions,
+  review = false,
+  captured = snapshot,
+) {
   const outputRoot = await directory()
   const manager = new ExportJobManager({
     outputRoot,
@@ -137,7 +142,7 @@ async function run(rules = document, actual = definitions, review = false) {
       issues: [],
     },
   })
-  manager.submitSnapshot(job.id, snapshot)
+  manager.submitSnapshot(job.id, captured)
   await vi.waitFor(() =>
     expect(['completed', 'review-required', 'failed']).toContain(
       manager.get(job.id)?.status,
@@ -145,6 +150,76 @@ async function run(rules = document, actual = definitions, review = false) {
   )
   return { manager, id: job.id, outputRoot }
 }
+
+it('exports and downloads generic-master slides with layout allowlist warnings, including after restart', async () => {
+  const rules = ThemeRulesDocumentSchema.parse({
+    version: 1,
+    rules: [
+      {
+        id: 'design.allowed-layouts',
+        kind: 'allowed-layouts',
+        layouts: ['default', 'blank', 'cover'],
+        severity: 'error',
+      },
+    ],
+  })
+  const captured = {
+    ...snapshot,
+    slides: Array.from({ length: 15 }, (_, index) => ({
+      ...snapshot.slides[0]!,
+      id: `slide-${index + 1}`,
+    })),
+  }
+  const { manager, id, outputRoot } = await run(rules, [], false, captured)
+  expect(manager.get(id)?.error).toBeUndefined()
+  expect(manager.get(id)?.status).toBe('completed')
+  const report = manager.get(id)!.themeRules!.readback!
+  expect(report.status).toBe('issues')
+  expect(report.issues).toHaveLength(15)
+  expect(report.slides.every((slide) => slide.layout === 'FASTPPT_MASTER')).toBe(true)
+  for (const issue of report.issues)
+    expect(issue).toMatchObject({
+      ruleId: 'design.allowed-layouts',
+      code: 'THEME_RULE_LAYOUT_NOT_ALLOWED',
+      severity: 'warning',
+    })
+  const artifact = await manager.download(id)
+  expect((await readFile(artifact.path)).length).toBeGreaterThan(0)
+  await manager.dispose()
+  const restored = new ExportJobManager({
+    outputRoot,
+    exporter: new RealExporter([]),
+  })
+  managers.push(restored)
+  await restored.ready()
+  expect((await restored.download(id)).path).toBe(artifact.path)
+})
+
+it('still blocks an actual named layout outside the allowlist', async () => {
+  const rules = ThemeRulesDocumentSchema.parse({
+    version: 1,
+    rules: [
+      {
+        id: 'design.allowed-layouts',
+        kind: 'allowed-layouts',
+        layouts: ['blank'],
+        severity: 'error',
+      },
+    ],
+  })
+  const { manager, id } = await run(rules)
+  expect(manager.get(id)).toMatchObject({
+    status: 'failed',
+    themeRules: {
+      readback: {
+        status: 'failed',
+        issues: [{ code: 'THEME_RULE_LAYOUT_NOT_ALLOWED', severity: 'error' }],
+        slides: [{ layout: 'cover' }],
+      },
+    },
+  })
+  await expect(manager.download(id)).rejects.toThrow('not available')
+})
 
 it('reuses the rule evaluator on actual PPTX structures and persists the artifact hash across restart', async () => {
   const { manager, id, outputRoot } = await run()

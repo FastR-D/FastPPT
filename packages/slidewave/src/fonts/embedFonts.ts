@@ -1,6 +1,6 @@
 import { fontScript } from './font-script.js'
 import { posix } from 'node:path'
-import { parseXml } from '../server/slide-xml.js'
+import { parseXml } from '../core/slide-xml.js'
 import { themeFontAliases } from './theme-fonts.js'
 import { layoutFontRuns } from './layout-fonts.js'
 /**

@@ -50,7 +50,7 @@ layout: two-cols
 ```bash
 # 从仓库根目录运行
 node packages/slidev-host/node_modules/@slidev/cli/bin/slidev.mjs themes/slidev-theme-whu-teaching/example.md --theme "$(pwd)/themes/slidev-theme-whu-teaching"
-node scripts/theme-smoke.mjs themes/slidev-theme-whu-teaching
+node --test themes/slidev-theme-whu-teaching/tests/*.test.mjs
 node scripts/theme-build.mjs themes/slidev-theme-whu-teaching
 ```
 

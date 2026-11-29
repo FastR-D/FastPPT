@@ -3,8 +3,8 @@ import JSZip from 'jszip'
 import { HtmlDeckSnapshotSchema, type HtmlDeckSnapshot, type HtmlTextStyle } from '../src/snapshot.js'
 import { htmlDeckToPresentation } from '../src/slidev/render.js'
 import { bindSlidePlaceholder } from '../src/server/placeholder-binding.js'
-import { parseXml } from '../src/server/slide-xml.js'
-import { applyTextParagraphs } from '../src/server/text-paragraphs.js'
+import { parseXml } from '../src/core/slide-xml.js'
+import { applyTextParagraphs } from '../src/core/text-paragraphs.js'
 
 const style: HtmlTextStyle = { fontFamily: 'Arial', fontSizePx: 24, fontWeight: 400, fontStyle: 'normal', lineHeightPx: 30, letterSpacingPx: 0, color: { hex: '112233', alpha: 1 }, align: 'left', decoration: [], direction: 'ltr', language: 'zh-CN' }
 function fixture(): HtmlDeckSnapshot {

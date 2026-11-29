@@ -1,6 +1,6 @@
 import { posix } from 'node:path'
 import type JSZip from 'jszip'
-import { parseXml } from './slide-xml.js'
+import { parseXml } from '../core/slide-xml.js'
 import type { NativeMasterLayout } from './master-layout.js'
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
 const DRAWING = 'http://schemas.openxmlformats.org/drawingml/2006/main'

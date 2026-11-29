@@ -1,5 +1,5 @@
 import { autoNumberGlyphs } from '../primitives/text-numbering.mjs'
-import { parseXml, PRESENTATION_NS } from '../server/slide-xml.js'
+import { parseXml, PRESENTATION_NS } from '../core/slide-xml.js'
 import { fontScript } from './font-script.js'
 const DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 type Node = ReturnType<typeof parseXml>

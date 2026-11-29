@@ -300,8 +300,7 @@ export function captureTextParagraphs(
       (css.display !== 'flex' ||
         css.flexDirection !== 'column' ||
         !['0px', 'normal'].includes(css.rowGap) ||
-        (css.justifyContent !== 'normal' &&
-          css.justifyContent !== 'flex-start') ||
+        !['normal', 'flex-start', 'flow-start'].includes(css.justifyContent) ||
         !['normal', 'stretch'].includes(css.alignItems))
     )
       fail(element, 'paragraph containers must use column flow without gaps')

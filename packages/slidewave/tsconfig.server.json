@@ -3,14 +3,22 @@
   "compilerOptions": {
     "composite": true,
     "emitDeclarationOnly": true,
-    "lib": ["ES2023"],
-    "types": ["node"],
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ],
     "outDir": ".tsbuild/server",
     "rootDir": "src"
   },
   "references": [
-    { "path": "./tsconfig.contracts.json" },
-    { "path": "./tsconfig.core.json" }
+    {
+      "path": "./tsconfig.contracts.json"
+    },
+    {
+      "path": "./tsconfig.core.json"
+    }
   ],
   "include": [
     "src/server/**/*.ts",
@@ -21,6 +29,7 @@
     "src/export/**/*.ts",
     "src/fonts/**/*.ts",
     "src/snapshot-types.ts",
-    "src/types.ts"
+    "src/types.ts",
+    "src/core/**/*.ts"
   ]
 }

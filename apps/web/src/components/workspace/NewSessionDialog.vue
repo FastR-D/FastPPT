@@ -399,6 +399,9 @@ input {
 }
 .theme-card {
   justify-content: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .theme-card,
 .preserve-card {

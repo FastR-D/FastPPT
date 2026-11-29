@@ -9,12 +9,12 @@ import { validateTextTabLayout } from '../primitives/text-tab-layout.js'
 import type { Fill, Layout, Shadow, Size } from '../types.js'
 import { cssFontFamilies } from './font-family.js'
 import { fontScript } from '../fonts/font-script.js'
-import type { CapturedNativeParagraph } from '../server/text-paragraphs.js'
+import type { CapturedNativeParagraph } from '../core/text-paragraphs.js'
 import {
-  NodePresentation,
+  Presentation,
   type PresentationTableCell,
-  type NodePresentationSlide,
-} from '../server/presentation.js'
+  type PresentationSlide,
+} from '../core/presentation.js'
 import {
   gradientSvgDataUrl,
   preciseRoundedRectSvgDataUrl,
@@ -76,13 +76,13 @@ interface RenderMetrics {
 }
 
 export interface HtmlDeckRenderResult extends HtmlRenderResult {
-  presentation: NodePresentation
+  presentation: Presentation
 }
 
 /** Renders one captured HTML canvas into native, editable PowerPoint objects. */
 export function renderHtmlSlide(
   snapshot: HtmlSlideSnapshot,
-  slide: NodePresentationSlide,
+  slide: PresentationSlide,
   options: HtmlRenderOptions = {},
 ): HtmlRenderResult {
   assertSlideSnapshot(snapshot)
@@ -223,7 +223,7 @@ export function htmlDeckToPresentation(
   }
   const themeFont = snapshot.slides.flatMap((slide) => slide.elements).find((element): element is HtmlTextElement => element.kind === 'text')?.style.fontFamily.split(',')[0]?.trim().replace(/^['"]|['"]$/g, '')
   const selectedThemeFont = options.themeFont ?? themeFont
-  const presentation = new NodePresentation({
+  const presentation = new Presentation({
     layout: options.layout ?? inferLayout(snapshot.slides[0]),
     ...(options.title === undefined ? {} : { title: options.title }),
     ...(options.author === undefined ? {} : { author: options.author }),
@@ -255,7 +255,7 @@ export function htmlDeckToPresentation(
 }
 
 function renderElement(
-  slide: NodePresentationSlide,
+  slide: PresentationSlide,
   element: HtmlSlideElement,
   metrics: RenderMetrics,
   options: HtmlRenderOptions,
@@ -278,7 +278,7 @@ function tableObjectName(element: HtmlTableElement): string {
   return `fastppt:${element.source.anchor ?? `table:${element.id}`}`
 }
 
-function renderTable(slide: NodePresentationSlide, element: HtmlTableElement, metrics: RenderMetrics, options: HtmlRenderOptions): void {
+function renderTable(slide: PresentationSlide, element: HtmlTableElement, metrics: RenderMetrics, options: HtmlRenderOptions): void {
   HtmlTableElementSchema.parse(element)
   const box = scaleBox(element.box, metrics)
   const canvas = slide._pres.size()
@@ -325,7 +325,7 @@ function renderTable(slide: NodePresentationSlide, element: HtmlTableElement, me
 }
 
 function renderShape(
-  slide: NodePresentationSlide,
+  slide: PresentationSlide,
   element: HtmlShapeElement,
   metrics: RenderMetrics,
 ): void {
@@ -409,7 +409,7 @@ function renderShape(
 }
 
 function renderLine(
-  slide: NodePresentationSlide,
+  slide: PresentationSlide,
   element: HtmlLineElement,
   metrics: RenderMetrics,
 ): void {
@@ -426,7 +426,7 @@ function renderLine(
 }
 
 function renderText(
-  slide: NodePresentationSlide,
+  slide: PresentationSlide,
   element: HtmlTextElement,
   metrics: RenderMetrics,
   options: HtmlRenderOptions,
@@ -507,7 +507,7 @@ function renderText(
   })
 }
 
-function renderTextFrame(slide: NodePresentationSlide, element: HtmlTextElement, metrics: RenderMetrics, options: HtmlRenderOptions, warnings: HtmlConversionWarning[]): void {
+function renderTextFrame(slide: PresentationSlide, element: HtmlTextElement, metrics: RenderMetrics, options: HtmlRenderOptions, warnings: HtmlConversionWarning[]): void {
   const paragraphs = element.paragraphs!
   if (!paragraphs.length || paragraphs.map(paragraph => paragraph.runs.map(run => run.text).join('')).join('\n') !== element.text) throw new Error('Text frame content does not match its paragraphs.')
   const box = scaleBox(element.box, metrics)
@@ -608,7 +608,7 @@ function textRenderBox(element: HtmlTextElement): HtmlBox {
 }
 
 function renderImage(
-  slide: NodePresentationSlide,
+  slide: PresentationSlide,
   element: HtmlImageElement,
   metrics: RenderMetrics,
 ): void {

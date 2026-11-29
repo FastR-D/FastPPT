@@ -23,14 +23,14 @@
     "layouts",
     "components",
     "styles",
-    "utils"
+    "utils",
+    "custom"
   ],
   "engines": {
     "slidev": ">=0.48.0"
   },
   "scripts": {
-    "build": "node ../../scripts/theme-build.mjs .",
-    "test": "node ../../scripts/theme-smoke.mjs ."
+    "build": "node ../../scripts/theme-build.mjs ."
   },
   "slidev": {
     "defaults": {

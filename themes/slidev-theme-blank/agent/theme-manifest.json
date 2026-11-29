@@ -1,0 +1,40 @@
+{
+  "id": "slidev-theme-blank",
+  "packageName": "slidev-theme-blank",
+  "displayName": "Blank",
+  "version": "0.1.0",
+  "description": "Blank design system created with FastPPT",
+  "repositoryUrl": "https://github.com/FastR-D/FastPPT",
+  "rootDir": ".",
+  "rulesFile": "agent/theme-rules.md",
+  "skill": {
+    "id": "fastppt-theme-blank",
+    "sourceDir": "agent",
+    "version": "0.1.0"
+  },
+  "layouts": [
+    {
+      "id": "default",
+      "label": "Default"
+    },
+    {
+      "id": "blank",
+      "label": "Blank canvas",
+      "description": "Empty full-bleed canvas with no preset structure; the agent composes the whole slide freely with HTML and CSS."
+    },
+    {
+      "id": "cover",
+      "label": "Cover",
+      "description": "Optional minimal title slide with only a title and subtitle; the agent controls all styling."
+    }
+  ],
+  "defaultAspectRatio": "16/9",
+  "supportedFeatures": [],
+  "machineRulesFile": "agent/theme-rules.json",
+  "motionPreset": "static",
+  "designSystem": {
+    "specFile": "agent/theme-design.json",
+    "tokensFile": "styles/agent-design-tokens.css",
+    "version": 1
+  }
+}

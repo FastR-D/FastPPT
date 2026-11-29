@@ -6,7 +6,7 @@ import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 
 import { embedFonts } from '../../src/fonts/embedFonts.js'
-import { parseXml } from '../../src/server/slide-xml.js'
+import { parseXml } from '../../src/core/slide-xml.js'
 import { writeEditablePptx } from '../../src/server/index.js'
 import { htmlDeckToPresentation } from '../../src/slidev/render.js'
 import type { HtmlDeckSnapshot } from '../../src/snapshot-types.js'

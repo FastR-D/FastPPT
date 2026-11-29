@@ -22,6 +22,34 @@ source SHA-256, original slide order, coverage, exclusions and warnings.
 
 ## Rebuild and search
 
+To extract Base64 image URLs from `pages/**/*.md` into **`packages/resources/assets/`**:
+
+```bash
+python3 packages/resources/scripts/extract-base64-images.py --dry-run
+python3 packages/resources/scripts/extract-base64-images.py
+# Equivalent from the repository root:
+pnpm --filter @fastppt/resources extract:images --dry-run
+```
+
+The script needs only the Python standard library. Its default paths resolve from
+the script location, regardless of the current working directory; `--root` selects
+another resource package containing `pages/`. It preserves decoded image bytes,
+deduplicates using SHA-256 filenames, reuses identical assets and writes relative
+references such as `../assets/<hash>.png`. It supports Base64 PNG, JPEG, GIF, WebP
+and SVG in HTML/SVG attributes, Markdown images and CSS URLs, including wrapped
+Base64 in quoted URLs. Inline SVG markup and non-Base64 data URLs remain unchanged.
+`--dry-run` writes nothing and reports expected counts and saved Markdown bytes.
+Invalid Base64, unsupported image types and conflicting assets stop processing
+before that page is written; previously completed pages remain safe to rerun.
+
+If extraction changes pages, run `python3 packages/resources/scripts/composition-map.py --publish`
+afterward to refresh catalog revisions, evidence and composition mappings. Existing
+audit reports remain tied to their recorded hashes. Extracted images follow the
+same Git ignore policy as the other resource assets; preserve the local pack when
+moving or distributing the library.
+
+Run the extraction tests with `pnpm --filter @fastppt/resources test:extract-images`.
+
 Python 3 with `python-pptx`, `lxml`, `pymupdf`, `Pillow`, `fonttools`, `numpy`,
 LibreOffice, Fontconfig, system Chrome and the repository's Playwright dependency:
 
