@@ -541,8 +541,32 @@ const app = await createGateway(
   },
 )
 // Product identity is a fixture; the Go suite verifies real CAS and ownership.
-app.get('/api/session', () => Promise.resolve({ user: { id: 'e2e-user', role: 'user', enabled: true }, csrf: 'e2e' }))
-app.get('/api/projects/e2e', () => Promise.resolve({ id: 'e2e', name: 'Browser fixture', revision: 1, payload: {}, archived: false }))
+const e2eAccess = {
+  hasAccess: true,
+  projectId: 'e2e',
+  projectName: 'Browser fixture',
+  archived: false,
+  canRequestAccess: false,
+  myRole: 'owner',
+  canRead: true,
+  canWrite: true,
+  canComment: true,
+  canInvite: true,
+  canManage: true,
+  canUseHarness: true,
+}
+app.get('/api/session', () => Promise.resolve({ id: 'e2e-user', name: 'E2E User', email: 'e2e@example.com', role: 'user', enabled: true, subject: 'e2e-user' }))
+app.get('/api/projects/e2e', () => Promise.resolve({ ...e2eAccess, id: 'e2e', name: 'Browser fixture', teamId: '', teamName: '', visibility: 'private', ownerId: 'e2e-user', ownerName: 'E2E User', memberCount: 1, revision: 1, payload: {}, updatedAt: new Date().toISOString() }))
+app.get('/api/projects/e2e/access', () => Promise.resolve(e2eAccess))
+app.get('/api/projects/e2e/comments', () => Promise.resolve([]))
+app.get('/api/projects/e2e/members', () => Promise.resolve([{ userId: 'e2e-user', name: 'E2E User', email: 'e2e@example.com', role: 'owner', createdAt: new Date().toISOString() }]))
+app.get('/api/projects/e2e/checkpoints', () => Promise.resolve([]))
+app.get('/api/projects/e2e/collaboration/presence', () => Promise.resolve([]))
+app.post('/api/projects/e2e/collaboration/presence', () => Promise.resolve([]))
+app.delete('/api/projects/e2e/collaboration/presence/:clientId', () => Promise.resolve({ ok: true }))
+app.get('/api/projects/e2e/invitations', () => Promise.resolve([]))
+app.get('/api/projects/e2e/shares', () => Promise.resolve([]))
+app.get('/api/projects/e2e/access-requests', () => Promise.resolve([]))
 await app.listen({ host: '127.0.0.1', port: 4317 })
 
 let closing = false
