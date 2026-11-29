@@ -35,14 +35,14 @@
   ],
   "dependencies": {
     "@slidev/types": "^53.1.0",
-    "@vueuse/core": "^15.0.0",
-    "@vueuse/math": "^15.0.0",
+    "@vueuse/core": "^15.1.0",
+    "@vueuse/math": "^15.1.0",
     "@fastppt/fonts": "workspace:*"
   },
   "devDependencies": {
     "@slidev/cli": "53.1.0",
-    "playwright-chromium": "1.65.0",
-    "postcss": "8.5.32",
+    "playwright-chromium": "1.65.1",
+    "postcss": "8.5.33",
     "rimraf": "6.1.4"
   },
   "engines": {

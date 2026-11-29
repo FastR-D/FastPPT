@@ -54,7 +54,7 @@
   ],
   "devDependencies": {
     "@slidev/cli": "^53.1.0",
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.11"
   },
   "dependencies": {
     "@slidev/client": "catalog:",
@@ -62,8 +62,8 @@
     "unocss": "^66.13.0",
     "@antfu/utils": "^9.3.0",
     "@fontsource/libertinus-serif": "^5.2.1",
-    "@vueuse/core": "^15.0.0",
-    "vue": "^3.5.45",
+    "@vueuse/core": "^15.1.0",
+    "vue": "^3.5.46",
     "@fastppt/fonts": "workspace:*"
   },
   "scripts": {
