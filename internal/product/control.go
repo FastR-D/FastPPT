@@ -132,7 +132,7 @@ func (a *App) control(w http.ResponseWriter, r *http.Request, u User, p Project,
 		return true
 	}
 	if strings.HasPrefix(path, "workspace") {
-		a.workspace(w, r, p, strings.TrimPrefix(path, "workspace"))
+		a.workspace(w, r, u, p, strings.TrimPrefix(path, "workspace"))
 		return true
 	}
 	if path == "application-state" {
@@ -432,13 +432,12 @@ func safeProjectPath(path string) bool {
 			return false
 		}
 	}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".md", ".mdx", ".txt", ".tex", ".bib", ".json", ".yaml", ".yml", ".ts", ".tsx", ".js", ".mjs", ".css", ".html", ".vue", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".csv":
-		return true
-	}
-	return false
+	// Cloud files are not limited to image/text extensions (fonts, media and
+	// arbitrary project assets must survive renderer eviction too).
+	return !strings.HasSuffix(strings.ToLower(path), ".tmp") && !strings.HasSuffix(path, "~")
+
 }
-func (a *App) workspace(w http.ResponseWriter, r *http.Request, p Project, path string) {
+func (a *App) workspace(w http.ResponseWriter, r *http.Request, u User, p Project, path string) {
 	unlock := a.lockFiles(p.ID)
 	defer unlock()
 	dir, err := a.workspaceDir(p.ID)
@@ -453,7 +452,7 @@ func (a *App) workspace(w http.ResponseWriter, r *http.Request, p Project, path 
 	}
 	defer root.Close()
 	if path == "" {
-		respond(w, 200, object{"id": p.ID, "name": p.Name, "root": dir, "readOnly": false, "startedAt": time.Now().UTC().Format(time.RFC3339Nano)})
+		respond(w, 200, object{"id": p.ID, "name": p.Name, "root": dir, "readOnly": !p.CanWrite, "startedAt": time.Now().UTC().Format(time.RFC3339Nano)})
 		return
 	}
 	if path == "/files" {
@@ -527,6 +526,14 @@ func (a *App) workspace(w http.ResponseWriter, r *http.Request, p Project, path 
 				problem(w, 400, "路径不可写")
 				return
 			}
+			if err = a.persistFile(r.Context(), p.ID, u.ID, name, []byte(in.Content), in.ExpectedRevision); err != nil {
+				status := 503
+				if errors.Is(err, errFileConflict) {
+					status = 409
+				}
+				problem(w, status, err.Error())
+				return
+			}
 			if err = writeProjectFile(root, name, []byte(in.Content)); err != nil {
 				problem(w, 503, "文件写入失败")
 				return
@@ -562,6 +569,10 @@ func (a *App) workspace(w http.ResponseWriter, r *http.Request, p Project, path 
 		}
 		name := "assets/" + digest(string(bytes)) + ext
 		_ = root.MkdirAll("assets", 0700)
+		if err = a.persistFile(r.Context(), p.ID, u.ID, name, bytes, ""); err != nil {
+			problem(w, 503, "云端图片保存失败")
+			return
+		}
 		if root.WriteFile(name, bytes, 0600) != nil {
 			problem(w, 503, "图片写入失败")
 			return

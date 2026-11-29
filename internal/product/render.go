@@ -28,6 +28,7 @@ type renderPool struct {
 	mu      sync.Mutex
 	workers map[string]*renderProcess
 	root    string
+	hydrate func(context.Context, string, string) error
 }
 
 func (p *renderPool) state(ctx context.Context, id string) (object, error) {
@@ -104,6 +105,11 @@ func (p *renderPool) worker(ctx context.Context, id string) (*renderProcess, err
 	workspace := filepath.Join(root, "projects", id)
 	if err = os.MkdirAll(workspace, 0700); err != nil {
 		return nil, err
+	}
+	if p.hydrate != nil {
+		if err = p.hydrate(ctx, id, workspace); err != nil {
+			return nil, err
+		}
 	}
 	runtime := filepath.Join(root, "render", digest(id)[:16])
 	if err = os.MkdirAll(runtime, 0700); err != nil {
@@ -184,6 +190,16 @@ func (a *App) gateway(w http.ResponseWriter, r *http.Request, u User, p Project,
 		problem(w, 400, "无效工作区路径")
 		return
 	}
+	dir, err := a.workspaceDir(p.ID)
+	if err == nil {
+		unlock := a.lockFiles(p.ID)
+		err = a.hydrateProjectDir(r.Context(), p.ID, dir)
+		unlock()
+	}
+	if err != nil {
+		problem(w, 503, "云端文件同步失败")
+		return
+	}
 	if a.control(w, r, u, p, strings.TrimPrefix(path, "api/v1/")) {
 		return
 	}
@@ -202,6 +218,21 @@ func (a *App) gateway(w http.ResponseWriter, r *http.Request, u User, p Project,
 	if err != nil {
 		problem(w, 503, "渲染工作进程暂不可用")
 		return
+	}
+	// Renderer mutations (notes, diagrams, animations, identities, formatting)
+	// are merged against a baseline and durably committed before acknowledging.
+	var baseline []syncFile
+	persist := r.Method != "GET" && r.Method != "HEAD" && !readOnlyRenderAction(r.Method, path)
+	if persist {
+		unlock := a.lockFiles(p.ID)
+		defer unlock()
+		if err = a.hydrateProjectDir(r.Context(), p.ID, dir); err == nil {
+			baseline, err = snapshotCloudDir(dir)
+		}
+		if err != nil {
+			problem(w, 503, "云端同步失败")
+			return
+		}
 	}
 	target, _ := url.Parse("http://127.0.0.1")
 	proxy := httputil.NewSingleHostReverseProxy(target)
@@ -223,9 +254,29 @@ func (a *App) gateway(w http.ResponseWriter, r *http.Request, u User, p Project,
 		problem(w, 502, "渲染工作进程调用失败")
 	}
 	proxy.ModifyResponse = func(resp *http.Response) error {
+		if persist && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			files, e := snapshotCloudDir(dir)
+			if e != nil {
+				return e
+			}
+			if e = a.persistAppliedFiles(r.Context(), p.ID, dir, baseline, object{"files": files}); e != nil {
+				return e
+			}
+			a.publish(r.Context(), p.ID, "workspace", "file.changed", object{"path": "", "isDirectory": true, "type": "changed"})
+		}
 		resp.Header.Del("Set-Cookie")
 		resp.Header.Del("Access-Control-Allow-Origin")
 		return nil
 	}
 	proxy.ServeHTTP(w, r)
+}
+
+func (p *renderPool) stop(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if w := p.workers[id]; w != nil {
+		_ = syscall.Kill(-w.command.Process.Pid, syscall.SIGKILL)
+		<-w.done
+		delete(p.workers, id)
+	}
 }

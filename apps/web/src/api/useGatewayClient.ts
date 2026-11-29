@@ -1,3 +1,4 @@
+import {allowsWorkspaceRequest,currentProjectAccess} from '../product/permissions'
 import {
   PaletteSearchResponseSchema,
   PaletteRecommendationSchema,
@@ -101,6 +102,7 @@ export function useGatewayClient() {
     schema: z.ZodType<T>,
     init: RequestInit = {},
   ): Promise<T> {
+    if(!allowsWorkspaceRequest(init.method??'GET',path))throw new Error('当前项目为只读模式，此操作需要编辑权限')
     const response = await fetch(`${baseUrl}${path}`, {
       ...init,
       headers: {
@@ -116,7 +118,7 @@ export function useGatewayClient() {
       const error = new Error(
         body.success
           ? body.data.error.message
-          : `Gateway request failed (${response.status})`,
+          : typeof payload==='object' && payload!==null && 'error' in payload && typeof payload.error==='string'?payload.error:`云端工作区请求失败 (${response.status})`,
       )
       Object.assign(error, {
         code: body.success ? body.data.error.code : 'INTERNAL_ERROR',
@@ -371,7 +373,7 @@ export function useGatewayClient() {
     slides: Array<{ slideId: string; anchors: string[] }>
   }> {
     return request(
-      `/api/v1/decks/${encodeURIComponent(deckId)}/identities`,
+      `/api/v1/decks/${encodeURIComponent(deckId)}/${currentProjectAccess.value?.canWrite===false?'ir':'identities'}`,
       z.object({
         deckId: z.string(),
         revision: z.string(),
@@ -379,7 +381,7 @@ export function useGatewayClient() {
           z.object({ slideId: z.string(), anchors: z.array(z.string()) }),
         ),
       }),
-      { method: 'POST' },
+      { method: currentProjectAccess.value?.canWrite===false?'GET':'POST' },
     )
   }
   function getDeckIr(

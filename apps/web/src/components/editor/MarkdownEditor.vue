@@ -4,14 +4,15 @@ import { isDark } from '../../color-mode.js'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import type { EditorView } from '@codemirror/view'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+  readOnly?: boolean
   path: string
   content: string
   saving: boolean
   dirty: boolean
   error: string | undefined
   externalChange: boolean
-}>()
+}>(), {readOnly:false})
 
 const emit = defineEmits<{
   'update:content': [content: string]
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 
 const editorElement = useTemplateRef<HTMLDivElement>('editorElement')
 let editorView: EditorView | undefined
+let updateReadOnly: (() => void) | undefined
 let updateTheme: (() => void) | undefined
 
 onMounted(async () => {
@@ -39,6 +41,8 @@ onMounted(async () => {
     import('@codemirror/view'),
   ])
   if (!editorElement.value) return // 等待期间组件已卸载(如切换文件),不再创建编辑器
+  const permission = new Compartment()
+  updateReadOnly=()=>editorView?.dispatch({effects:permission.reconfigure([EditorState.readOnly.of(props.readOnly),EditorView.editable.of(!props.readOnly)])})
   const theme = new Compartment()
   updateTheme = () =>
     editorView?.dispatch({
@@ -50,6 +54,7 @@ onMounted(async () => {
       doc: props.content,
       extensions: [
         basicSetup,
+        permission.of([EditorState.readOnly.of(props.readOnly),EditorView.editable.of(!props.readOnly)]),
         markdown(),
         theme.of(isDark.value ? oneDark : []),
         Prec.highest(
@@ -81,7 +86,7 @@ onMounted(async () => {
             key: 'Mod-s',
             preventDefault: true,
             run: () => {
-              emit('save')
+              if(!props.readOnly)emit('save')
               return true
             },
           },
@@ -89,13 +94,13 @@ onMounted(async () => {
             key: 'Shift-Alt-f',
             preventDefault: true,
             run: () => {
-              emit('format')
+              if(!props.readOnly)emit('format')
               return true
             },
           },
         ]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged)
+          if (update.docChanged && !props.readOnly)
             emit('update:content', update.state.doc.toString())
         }),
       ],
@@ -113,6 +118,7 @@ watch(
   },
 )
 
+watch(()=>props.readOnly,()=>updateReadOnly?.())
 watch(isDark, () => updateTheme?.())
 onBeforeUnmount(() => editorView?.destroy())
 </script>
@@ -128,7 +134,7 @@ onBeforeUnmount(() => editorView?.destroy())
         <Button
           variant="secondary"
           type="button"
-          :disabled="dirty || saving"
+          :disabled="readOnly || dirty || saving"
           @click="$emit('format')"
         >
           格式化
@@ -136,7 +142,7 @@ onBeforeUnmount(() => editorView?.destroy())
         <Button
           variant="primary"
           type="button"
-          :disabled="!dirty || saving"
+          :disabled="readOnly || !dirty || saving"
           @click="$emit('save')"
         >
           {{ saving ? '保存中…' : '保存' }}

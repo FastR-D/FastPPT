@@ -1,3 +1,4 @@
+import {currentProjectAccess} from '../product/permissions'
 import { defineStore } from 'pinia'
 import { computed, readonly, shallowRef } from 'vue'
 
@@ -47,7 +48,7 @@ export const useFilesStore = defineStore('files', () => {
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return
       if (isConnectivityError(cause)) {
-        error.value = '无法连接 FastPPT Gateway，正在自动重连…'
+        error.value = '无法连接 云端工作区服务，正在自动重连…'
         retry.schedule(() => {
           if (!signal?.aborted) void loadTree(signal)
         })
@@ -85,11 +86,13 @@ export const useFilesStore = defineStore('files', () => {
   }
 
   function updateDraft(content: string): void {
+    if(currentProjectAccess.value && !currentProjectAccess.value.canWrite)return
     if (draft.value !== content) draftVersion++
     draft.value = content
   }
 
   async function save(): Promise<void> {
+    if(currentProjectAccess.value && !currentProjectAccess.value.canWrite)return
     if (!selectedFile.value || session.opening || !dirty.value || saving.value)
       return
     const savedSession = session
@@ -132,7 +135,7 @@ export const useFilesStore = defineStore('files', () => {
       typeof event.data === 'object' && event.data && 'path' in event.data
         ? String(event.data.path)
         : undefined
-    if (!currentPath || eventPath !== currentPath) return
+    if (!currentPath || (eventPath && eventPath !== currentPath)) return
     if (dirty.value || saving.value) {
       externalChange.value = true
       return

@@ -10,6 +10,7 @@ import {
   TextArea,
   TextField,
 } from '@fastrd/ui-vue'
+import {currentProjectAccess} from '../../product/permissions'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import {
   resolveGatewayUrl,
@@ -76,7 +77,7 @@ const matches = computed(() =>
       : []
   }),
 )
-const editable = computed(() => !!props.deck && !loading.value && !loadError.value && !!slideIds.value[slide.value - 1])
+const editable = computed(() => currentProjectAccess.value?.canWrite!==false && !!props.deck && !loading.value && !loadError.value && !!slideIds.value[slide.value - 1])
 function selectPage(page: number): void {
   if (!slideIds.value.length) return
   emit('update:page', Math.max(1, Math.min(page, slideIds.value.length)))
@@ -224,13 +225,13 @@ async function downloadSrt(): Promise<void> {
         <Button
           variant="secondary"
           type="button"
-          :disabled="!editable || slide <= 1"
+          :disabled="slide <= 1"
           @click="selectPage(slide - 1)"
         >
           上一页
         </Button
         ><Text>第 {{ slide }} 页</Text
-        ><Button variant="secondary" type="button" :disabled="!editable || slide >= slideIds.length" @click="selectPage(slide + 1)"
+        ><Button variant="secondary" type="button" :disabled="slide >= slideIds.length" @click="selectPage(slide + 1)"
         >
           下一页
         </Button

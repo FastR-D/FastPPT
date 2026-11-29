@@ -1,4 +1,5 @@
 export type WorkspaceMode =
+  | 'collaboration'
   | 'chat'
   | 'files'
   | 'resources'
@@ -17,6 +18,7 @@ export const workspaceViews = [
   { id: 'animations', label: '动画', icon: 'motion', shortcut: 'Alt+5' },
   { id: 'notes', label: '备注', icon: 'notes', shortcut: 'Alt+6' },
   { id: 'themes', label: '主题', icon: 'theme', shortcut: 'Alt+7' },
+  { id: 'collaboration', label: '协作', icon: 'chat', shortcut: 'Alt+8' },
 ] as const
 
 export function primaryView(mode: WorkspaceMode): WorkspaceMode {
@@ -24,6 +26,7 @@ export function primaryView(mode: WorkspaceMode): WorkspaceMode {
 }
 
 export const workspaceModeLabels: Record<WorkspaceMode, string> = {
+  collaboration: '协作',
   chat: '对话',
   files: '编辑',
   resources: '版式库',
@@ -36,6 +39,7 @@ export const workspaceModeLabels: Record<WorkspaceMode, string> = {
 }
 
 export const workspaceCommands = [
+  { id:'collaboration',label:'打开协作',group:'工作区',keywords:'team comments history 团队 评论 历史',requiresPreview:false },
   { id: 'palettes', label: '打开画盘', group: '资源', keywords: 'palette colors 配色 颜色', requiresPreview: false },
   {
     id: 'wizard',

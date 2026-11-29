@@ -21,6 +21,12 @@ type syncFile struct {
 }
 
 func snapshotFiles(dir string) ([]syncFile, error) {
+	return snapshotProjectFiles(dir, 16_000_000, 1000)
+}
+func snapshotCloudDir(dir string) ([]syncFile, error) {
+	return snapshotProjectFiles(dir, 512<<20, 20000)
+}
+func snapshotProjectFiles(dir string, maxBytes, maxFiles int) ([]syncFile, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
@@ -52,7 +58,7 @@ func snapshotFiles(dir string) ([]syncFile, error) {
 			return err
 		}
 		total += len(data)
-		if total > 16_000_000 || len(files) >= 1000 {
+		if total > maxBytes || len(files) >= maxFiles {
 			return errors.New("workspace exceeds synchronization limit")
 		}
 		files = append(files, syncFile{path, base64.StdEncoding.EncodeToString(data), digest(string(data))})
@@ -61,6 +67,9 @@ func snapshotFiles(dir string) ([]syncFile, error) {
 	return files, err
 }
 func applyFiles(dir string, baseline []syncFile, remote object) error {
+	return applyProjectFiles(dir, baseline, remote, 16_000_000, 1000)
+}
+func applyProjectFiles(dir string, baseline []syncFile, remote object, maxBytes, maxFiles int) error {
 	files := []syncFile{}
 	raw, _ := json.Marshal(remote["files"])
 	if json.Unmarshal(raw, &files) != nil {
@@ -88,7 +97,7 @@ func applyFiles(dir string, baseline []syncFile, remote object) error {
 			return errors.New("result fingerprint mismatch")
 		}
 		total += len(data)
-		if total > 16_000_000 || len(files) > 1000 {
+		if total > maxBytes || len(files) > maxFiles {
 			return errors.New("result exceeds synchronization limit")
 		}
 		if base[file.Path] == file.SHA256 {
@@ -164,6 +173,10 @@ func (a *App) startHarnessTurn(w http.ResponseWriter, r *http.Request, p Project
 	dir, err := a.workspaceDir(p.ID)
 	if err != nil {
 		problem(w, 503, "工作区不可用")
+		return
+	}
+	if err = a.hydrateProjectDir(r.Context(), p.ID, dir); err != nil {
+		problem(w, 503, "云端文件同步失败")
 		return
 	}
 	baseline, err := snapshotFiles(dir)
@@ -308,7 +321,7 @@ func (a *App) followTurn(r *http.Request, p Project, kind, session, runID, dir s
 				remote, err := a.callHarness(r, "GET", "sessions/"+session+"/files", nil)
 				if err == nil {
 					unlock := a.lockFiles(p.ID)
-					err = applyFiles(dir, baseline, remote)
+					err = a.persistAppliedFiles(ctx, p.ID, dir, baseline, remote)
 					unlock()
 				}
 				if err != nil {

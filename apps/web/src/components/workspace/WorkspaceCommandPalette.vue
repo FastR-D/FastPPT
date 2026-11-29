@@ -8,6 +8,7 @@ import {
   Text,
   TextField,
 } from '@fastrd/ui-vue'
+import {currentProjectAccess} from '../../product/permissions'
 import { computed, shallowRef, watch } from 'vue'
 import { Icon as AppIcon } from '../ui/index.js'
 import {
@@ -24,7 +25,7 @@ const activeIndex = shallowRef(0)
 const filtered = computed(() => {
   const search = query.value.trim().toLocaleLowerCase()
   return workspaceCommands.filter((command) =>
-    `${command.label} ${command.group} ${command.keywords}`
+    command.id!=='import' && (currentProjectAccess.value?.canWrite!==false||['files','chat','collaboration','themes','start','restart'].includes(command.id)) && `${command.label} ${command.group} ${command.keywords}`
       .toLocaleLowerCase()
       .includes(search),
   )

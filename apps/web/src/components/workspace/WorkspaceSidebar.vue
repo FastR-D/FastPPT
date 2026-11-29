@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {currentProjectAccess} from '../../product/permissions'
 import {
   Aside,
   Box,
@@ -123,7 +124,7 @@ const harnessOptions: readonly SelectItem[] = [
             class="icon-button"
             aria-label="重命名当前会话"
             title="重命名当前会话"
-            :disabled="!selectedSessionId"
+            :disabled="currentProjectAccess?.canUseHarness===false || !selectedSessionId"
             @click="requestSessionAlias"
           >
             <AppIcon name="edit" />
@@ -134,7 +135,7 @@ const harnessOptions: readonly SelectItem[] = [
             class="icon-button"
             aria-label="分叉当前会话"
             title="分叉当前会话"
-            :disabled="!selectedSessionId || !canForkSession"
+            :disabled="currentProjectAccess?.canUseHarness===false || !selectedSessionId || !canForkSession"
             @click="emit('forkSession')"
           >
             <AppIcon name="branch" />
@@ -145,7 +146,7 @@ const harnessOptions: readonly SelectItem[] = [
             class="icon-button"
             aria-label="新建会话"
             title="新建会话"
-            @click="emit('createSession')"
+            :disabled="currentProjectAccess?.canUseHarness===false" @click="emit('createSession')"
           >
             <AppIcon name="plus" />
           </Button>

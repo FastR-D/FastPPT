@@ -18,6 +18,7 @@ import {
   TextField,
 } from '@fastrd/ui-vue'
 import { computed, ref, shallowRef, watch } from 'vue'
+import {projectId} from '../../product/api'
 import { useGatewayClient } from '../../api/useGatewayClient.js'
 import {
   readWizardChoice,
@@ -86,11 +87,11 @@ async function run(action: () => Promise<void>): Promise<void> {
 async function load(): Promise<void> {
   if (!props.open) return
   await run(async () => {
-    const saved = localStorage.getItem('fastppt.creation-wizard')
+    const saved = localStorage.getItem(`fastppt.creation-wizard:${projectId()}`)
     wizard.value = saved
       ? await client.getCreationWizard(saved)
       : await client.createCreationWizard()
-    localStorage.setItem('fastppt.creation-wizard', wizard.value.id)
+    localStorage.setItem(`fastppt.creation-wizard:${projectId()}`, wizard.value.id)
     if (wizard.value.status === 'committed') {
       emit('committed', wizard.value)
       emit('close')

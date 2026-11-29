@@ -1,3 +1,4 @@
+import {currentProjectAccess} from '../product/permissions'
 import {
   ApprovalRequestSchema,
   UnifiedAgentEventSchema,
@@ -387,7 +388,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return
       if (isConnectivityError(cause)) {
-        error.value = '无法连接 FastPPT Gateway，正在自动重连…'
+        error.value = '无法连接 云端工作区服务，正在自动重连…'
         retry.schedule(() => {
           if (!signal?.aborted) void load(signal)
         })
@@ -432,7 +433,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     runAudit.value = undefined
     error.value = undefined
     try {
-      await client.resumeSession(selectedHarness.value, sessionId)
+      if(currentProjectAccess.value?.canUseHarness!==false)await client.resumeSession(selectedHarness.value, sessionId)
       const [session, applicationState, latestRunAudit, profile] = await Promise.all([
         client.getSession(selectedHarness.value, sessionId),
         client.getApplicationState(),

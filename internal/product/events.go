@@ -83,6 +83,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request, p Project) {
 	defer ticker.Stop()
 	authTicker := time.NewTicker(30 * time.Second)
 	defer authTicker.Stop()
+	var sequence int64
 	for {
 		select {
 		case <-closed:
@@ -90,6 +91,12 @@ func (a *App) events(w http.ResponseWriter, r *http.Request, p Project) {
 		case <-workerClosed:
 			return
 		case event := <-renderEvents:
+			if event["type"] == "subscribed" {
+				event["sequence"] = sequence
+			} else {
+				sequence++
+				event["sequence"] = sequence
+			}
 			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if conn.WriteJSON(event) != nil {
 				return
@@ -97,7 +104,16 @@ func (a *App) events(w http.ResponseWriter, r *http.Request, p Project) {
 		case <-r.Context().Done():
 			return
 		case <-authTicker.C:
-			if _, _, err := a.authenticate(r); err != nil {
+			user, _, err := a.authenticate(r)
+			if err != nil {
+				return
+			}
+			current, err := a.loadProject(r.Context(), p.ID)
+			if err != nil || current.Archived {
+				return
+			}
+			access, err := a.resolveAccess(r.Context(), user, current)
+			if err != nil || !access.CanRead {
 				return
 			}
 		case <-ticker.C:
@@ -124,7 +140,8 @@ func (a *App) events(w http.ResponseWriter, r *http.Request, p Project) {
 				if json.Unmarshal(raw, &event) != nil {
 					continue
 				}
-				event["sequence"] = seq
+				sequence++
+				event["sequence"] = sequence
 				event["topic"] = topic
 				_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 				if conn.WriteJSON(event) != nil {

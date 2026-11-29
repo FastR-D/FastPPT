@@ -201,7 +201,7 @@ const statusMessage = computed(
   () =>
     props.error ??
     props.state?.lastError?.message ??
-    '选择 Deck 并启动受管理的本地 Slidev 进程。',
+    '选择演示文稿并启动云端预览。',
 )
 const themeLabel = computed(() => (props.theme ? props.theme.displayName : ''))
 const exporting = computed(() =>

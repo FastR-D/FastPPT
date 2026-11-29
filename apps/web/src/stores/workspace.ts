@@ -25,14 +25,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return
       if (isConnectivityError(cause)) {
-        error.value = '无法连接 FastPPT Gateway，正在自动重连…'
+        error.value = '无法连接 云端工作区服务，正在自动重连…'
         retry.schedule(() => {
           if (!signal?.aborted) void load(signal)
         })
         return
       }
       error.value =
-        cause instanceof Error ? cause.message : '无法连接 FastPPT Gateway'
+        cause instanceof Error ? cause.message : '无法连接 云端工作区服务'
     } finally {
       loading.value = false
     }

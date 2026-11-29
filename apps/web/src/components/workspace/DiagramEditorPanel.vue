@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {currentProjectAccess} from '../../product/permissions'
 import {
   Box,
   Button,
@@ -203,10 +204,10 @@ function removeTask(index: number): void {
     <Text v-if="!deck" as="p" class="muted">先选择一个演示文稿。</Text>
     <template v-else>
       <Box class="diagram-toolbar">
-        <TextField v-model="diagramId" aria-label="图表 ID" /><SelectField
+        <TextField v-model="diagramId" aria-label="图表 ID" :disabled="currentProjectAccess?.canWrite===false" /><SelectField
           v-model="kind"
           aria-label="图表类型"
-        >
+          :disabled="currentProjectAccess?.canWrite===false">
           <SelectOption value="flowchart">流程图</SelectOption>
           <SelectOption value="gantt">甘特图</SelectOption>
           <SelectOption value="timeline">时间线</SelectOption>
@@ -217,31 +218,31 @@ function removeTask(index: number): void {
           </SelectOption
           >
         </SelectField
-        ><SelectField v-model="direction" aria-label="布局方向">
+        ><SelectField v-model="direction" aria-label="布局方向" :disabled="currentProjectAccess?.canWrite===false">
           <SelectOption value="lr">从左到右</SelectOption>
           <SelectOption value="tb">从上到下</SelectOption>
         </SelectField
-        ><Button variant="secondary" @click="addNode">添加节点</Button
-        ><Button variant="secondary" @click="addEdge">添加连线</Button
+        ><Button variant="secondary" :disabled="currentProjectAccess?.canWrite===false" @click="addNode">添加节点</Button
+        ><Button variant="secondary" :disabled="currentProjectAccess?.canWrite===false" @click="addEdge">添加连线</Button
         ><Button
           v-if="kind === 'gantt' || kind === 'timeline'"
           variant="secondary"
-          @click="addTask"
-        >
+          :disabled="currentProjectAccess?.canWrite===false"
+          @click="addTask">
           添加任务
         </Button
         ><Button variant="secondary" @click="preview">预览</Button
         ><Button
           variant="primary"
           class="primary"
-          :disabled="saving || loading"
+          :disabled="currentProjectAccess?.canWrite===false || (saving || loading)"
           @click="save"
         >
           {{ saving ? '保存中…' : '保存图表' }}
         </Button
         ><Button
           variant="secondary"
-          :disabled="saving || loading"
+          :disabled="currentProjectAccess?.canWrite===false || (saving || loading)"
           @click="insert"
         >
           插入到演示文稿
@@ -256,12 +257,12 @@ function removeTask(index: number): void {
         <Box>
           <Field v-for="node in nodes" :key="node.id" class="node-row">
             <Text as="code">{{ node.id }}</Text
-            ><TextField v-model="node.label" /><Button
+            ><TextField v-model="node.label" :disabled="currentProjectAccess?.canWrite===false" /><Button
               variant="secondary"
               class="remove"
               :aria-label="`删除节点 ${node.id}`"
-              @click="removeNode(node.id)"
-            >
+              :disabled="currentProjectAccess?.canWrite===false"
+              @click="removeNode(node.id)">
               ×
             </Button>
           </Field>
@@ -276,40 +277,40 @@ function removeTask(index: number): void {
               :key="task.id"
               class="task-row"
             >
-              <TextField v-model="task.label" /><TextField
+              <TextField v-model="task.label" :disabled="currentProjectAccess?.canWrite===false" /><TextField
                 v-model="task.start"
                 type="datetime-local"
-              /><TextField
-                v-model="task.end"
-                type="datetime-local"
-              /><SelectField
-                v-model="task.dependsOn"
-                multiple
-                :aria-label="`${task.label} 依赖任务`"
-              >
-                <SelectOption
-                  v-for="candidate in tasks.filter(
-                    (candidate) => candidate.id !== task.id,
-                  )"
-                  :key="candidate.id"
-                  :value="candidate.id"
-                >
-                  {{ candidate.label }}
-                </SelectOption>
-              </SelectField
-              ><Button
+                :disabled="currentProjectAccess?.canWrite===false" /><TextField
+                  v-model="task.end"
+                  type="datetime-local"
+                  :disabled="currentProjectAccess?.canWrite===false" /><SelectField
+                    v-model="task.dependsOn"
+                    multiple
+                    :aria-label="`${task.label} 依赖任务`"
+                    :disabled="currentProjectAccess?.canWrite===false">
+                    <SelectOption
+                      v-for="candidate in tasks.filter(
+                        (candidate) => candidate.id !== task.id,
+                      )"
+                      :key="candidate.id"
+                      :value="candidate.id"
+                    >
+                      {{ candidate.label }}
+                    </SelectOption>
+                  </SelectField
+                  ><Button
                 variant="secondary"
                 class="remove"
                 :aria-label="`删除任务 ${index + 1}`"
-                @click="removeTask(index)"
-              >
+                :disabled="currentProjectAccess?.canWrite===false"
+                @click="removeTask(index)">
                 ×
               </Button>
             </Field>
           </template>
           <Heading as="h3">连线</Heading>
           <Field v-for="(edge, index) in edges" :key="index" class="edge-row">
-            <SelectField v-model="edge.from">
+            <SelectField v-model="edge.from" :disabled="currentProjectAccess?.canWrite===false">
               <SelectOption
                 v-for="node in nodes"
                 :key="node.id"
@@ -319,7 +320,7 @@ function removeTask(index: number): void {
               </SelectOption>
             </SelectField
             ><Text>→</Text
-            ><SelectField v-model="edge.to">
+            ><SelectField v-model="edge.to" :disabled="currentProjectAccess?.canWrite===false">
               <SelectOption
                 v-for="node in nodes"
                 :key="node.id"
@@ -332,8 +333,8 @@ function removeTask(index: number): void {
               variant="secondary"
               class="remove"
               :aria-label="`删除连线 ${index + 1}`"
-              @click="removeEdge(index)"
-            >
+              :disabled="currentProjectAccess?.canWrite===false"
+              @click="removeEdge(index)">
               ×
             </Button>
           </Field>

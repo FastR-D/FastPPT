@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { Box, Button, Header, Text } from '@fastrd/ui-vue'
+import { Box, Button, Header, Text, Link, Disclosure, DisclosureTrigger } from '@fastrd/ui-vue'
+import {computed,ref} from 'vue'
+import {useCollaborationStore} from '../../stores/collaboration'
+import {useFilesStore} from '../../stores/files'
+import {roleLabel,projectURL,productAPI} from '../../product/api'
+import InviteDialog from './InviteDialog.vue'
+import ShareDialog from './ShareDialog.vue'
 import { BrandMark, Icon as AppIcon } from '../ui/index.js'
 import { isDark, toggleColorMode } from '../../color-mode.js'
 import {
@@ -10,10 +16,14 @@ import {
 
 defineProps<{ workspace: string; mode: WorkspaceMode }>()
 const emit = defineEmits<{
+  collaborate: []
   command: [command: WorkspaceCommand]
   search: []
   toggleSidebar: []
 }>()
+const collaboration=useCollaborationStore(),files=useFilesStore(),inviteOpen=ref(false),shareOpen=ref(false),accountError=ref('')
+const syncLabel=computed(()=>!collaboration.canWrite?'只读模式':files.saving?'正在同步…':files.error||files.externalChange?'同步需要处理':files.dirty?'有未保存更改':collaboration.connectionStatus!=='connected'?'正在连接云端…':'云端已同步')
+async function logout(){try{await productAPI('/api/auth/logout',{method:'POST',body:'{}'});location.assign('/')}catch(e){accountError.value=(e as Error).message}}
 </script>
 
 <template>
@@ -21,10 +31,13 @@ const emit = defineEmits<{
     <Box class="brand-block">
       <BrandMark class="brand-mark" /><Text as="strong">FastPPT</Text>
     </Box>
+    <Link class="panel-link" href="/panel">返回面板</Link>
     <Box class="workspace-breadcrumb">
-      <Text :title="workspace">{{ workspace }}</Text
+      <Text :title="workspace">{{ collaboration.project?.name||workspace }}</Text
       ><AppIcon name="chevron" /><Text>{{ workspaceModeLabels[mode] }}</Text>
     </Box>
+    <Text class="cloud-badge">{{ collaboration.project?.teamName||'个人项目' }} · {{ roleLabel(collaboration.access?.myRole||'') }}</Text>
+    <Text class="sync-label" role="status">{{ syncLabel }}</Text>
     <Button
       variant="quiet"
       class="command-trigger"
@@ -37,6 +50,12 @@ const emit = defineEmits<{
       ><Text as="kbd">⌘ / Ctrl ⇧ P</Text>
     </Button>
     <Box class="header-actions">
+      <Box class="online-peers"><Text v-for="peer in collaboration.peers.slice(0,3)" :key="peer.clientId" class="peer-avatar" :title="peer.name">{{ peer.name.slice(0,1) }}</Text></Box>
+      <Button variant="quiet" @click="emit('collaborate')">协作 {{ collaboration.peers.length }}</Button>
+      <Button v-if="collaboration.access?.canInvite" variant="quiet" @click="shareOpen=true">分享</Button>
+      <Button v-if="collaboration.access?.canInvite" variant="quiet" @click="inviteOpen=true">邀请</Button>
+      <Disclosure class="account-menu"><DisclosureTrigger>{{ collaboration.user?.name||'账户' }}</DisclosureTrigger><Box class="account-content"><Text>{{ collaboration.user?.name }}</Text><Text>{{ collaboration.user?.email }}</Text><Link href="/panel">项目面板</Link><Button variant="quiet" @click="logout">退出登录</Button><Text v-if="accountError" role="alert">{{ accountError }}</Text></Box></Disclosure>
+
       <Button
         variant="icon"
         type="button"
@@ -59,15 +78,7 @@ const emit = defineEmits<{
       </Button>
       <Box class="deck-actions" role="group" aria-label="演示文稿操作">
         <Button
-          variant="secondary"
-          type="button"
-          title="导入主题"
-          :aria-pressed="mode === 'import'"
-          @click="emit('command', 'import')"
-        >
-          <AppIcon name="import" /><Text>导入</Text>
-        </Button>
-        <Button
+          v-if="collaboration.canUseHarness"
           variant="primary"
           class="new-deck"
           type="button"
@@ -78,10 +89,20 @@ const emit = defineEmits<{
         </Button>
       </Box>
     </Box>
+    <InviteDialog v-if="inviteOpen" :resource-url="projectURL()" :team="false" :allow-admin="false" @close="inviteOpen=false" @changed="collaboration.refresh" />
+    <ShareDialog v-if="shareOpen" :resource-url="projectURL()" @close="shareOpen=false" @changed="collaboration.refresh" />
   </Header>
 </template>
 
 <style scoped>
+.panel-link{white-space:nowrap;font-size:12px;color:var(--color-accent)}
+.cloud-badge,.sync-label{white-space:nowrap;font-size:11px;color:var(--color-muted)}
+.online-peers{display:flex;gap:3px}.peer-avatar{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--color-selected);color:var(--color-text)}
+.account-menu{position:relative;font-size:12px}.account-content{position:absolute;right:0;top:32px;z-index:30;display:grid;gap:12px;min-width:200px;padding:16px;border:1px solid var(--color-border);background:var(--color-panel);box-shadow:0 8px 24px #0002}
+@media(max-width:1400px){.command-trigger{display:none!important}.cloud-badge{display:none}}
+@media(max-width:1100px){.online-peers,.sync-label,.brand-block,.deck-actions{display:none!important}.header-actions{margin-left:auto}}
+@media(max-width:600px){.app-header{overflow:visible}.header-actions{gap:2px!important}.header-actions>button{padding-inline:4px}.panel-link{font-size:11px}}
+
 .app-header {
   display: flex;
   align-items: center;

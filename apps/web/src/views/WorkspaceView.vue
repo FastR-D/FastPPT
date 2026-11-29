@@ -9,6 +9,9 @@ import {
   watch,
 } from 'vue'
 
+import {projectId} from '../product/api'
+import CollaborationPanel from '../components/workspace/CollaborationPanel.vue'
+import {useCollaborationStore} from '../stores/collaboration'
 import AgentWorkspace from '../components/workspace/AgentWorkspace.vue'
 import EditorNavigation from '../components/workspace/EditorNavigation.vue'
 import ManagedStatusBadge from '../components/workspace/ManagedStatusBadge.vue'
@@ -74,6 +77,7 @@ const DiagramEditorPanel = defineAsyncComponent(
   () => import('../components/workspace/DiagramEditorPanel.vue'),
 )
 
+const collaboration=useCollaborationStore()
 const workspaceStore = useWorkspaceStore()
 const filesStore = useFilesStore()
 const previewStore = usePreviewStore()
@@ -177,6 +181,7 @@ const harnessLabel = computed(() =>
     : 'unavailable',
 )
 const sendDisabledReason = computed(() => {
+  if(!collaboration.canUseHarness)return '当前角色不能使用 AI 创作'
   const configuredTheme = sessionsStore.selectedProfile?.profile.theme
   const theme =
     configuredTheme?.mode === 'registered'
@@ -198,6 +203,7 @@ const sendDisabledReason = computed(() => {
 })
 
 function selectWorkspaceMode(mode: WorkspaceMode): void {
+  if(mode==='import')return
   workspaceMode.value = mode
   compactPanel.value = 'workbench'
 }
@@ -225,7 +231,7 @@ function handleWorkspaceShortcut(event: KeyboardEvent): void {
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
-    creationWizardOpen.value = true
+    if(collaboration.canUseHarness)creationWizardOpen.value = true
     return
   }
   if (
@@ -249,7 +255,8 @@ function handleWorkspaceShortcut(event: KeyboardEvent): void {
 
 function runCommand(command: WorkspaceCommand): void {
   commandPaletteOpen.value = false
-  if (command === 'wizard') creationWizardOpen.value = true
+  if(command==='import')return
+  if (command === 'wizard') {if(collaboration.canUseHarness)creationWizardOpen.value = true}
   else if (command === 'start') {
     selectWorkspaceMode('chat')
     compactPanel.value = 'preview'
@@ -261,7 +268,11 @@ function runCommand(command: WorkspaceCommand): void {
   else selectWorkspaceMode(command)
 }
 
-onMounted(() => {
+watch(()=>[filesStore.selectedFile?.path??previewStore.selectedDeck?.entryFile??'',selectedPage.value] as const,([path,page])=>{collaboration.activeFile=path;collaboration.slideIndex=page},{immediate:true})
+
+onMounted(async () => {
+  await collaboration.start()
+  if(controller.signal.aborted)return
   window.addEventListener('keydown', handleWorkspaceShortcut)
   void workspaceStore.load(controller.signal)
   void filesStore.start(controller.signal)
@@ -270,6 +281,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', handleWorkspaceShortcut)
+  collaboration.stop()
   controller.abort()
   workspaceStore.disconnect()
   filesStore.stop()
@@ -278,6 +290,7 @@ onUnmounted(() => {
 })
 
 async function formatSelectedDeck(): Promise<void> {
+  if(!collaboration.canWrite)return
   const selected = filesStore.selectedFile
   if (!selected) return
   const formatted = await previewStore.formatDeckFile(
@@ -301,6 +314,7 @@ async function openPageEdit(
   region?: SlideRegion,
   browse = false,
 ): Promise<void> {
+  if(!collaboration.canUseHarness)return
   const path =
     previewStore.selectedDeck?.entryFile ?? filesStore.selectedFile?.path
   if (!path?.toLowerCase().endsWith('.md')) {
@@ -327,6 +341,7 @@ async function openPageEdit(
 }
 
 async function submitPageEdit(input: PageEditRequest): Promise<void> {
+  if(!collaboration.canUseHarness)return
   const instruction = visualEditInstruction(input)
   if (pageEditSubmitting.value) return
   const path = pageEditPath.value
@@ -398,6 +413,7 @@ async function createConfiguredSession(input: {
   title: string
   profile: SessionDeckProfile
 }): Promise<void> {
+  if(!collaboration.canUseHarness)return
   newSessionSubmitting.value = true
   try {
     if (committedWizard.value) {
@@ -406,7 +422,7 @@ async function createConfiguredSession(input: {
       if (!sessionsStore.error) {
         newSessionOpen.value = false
         committedWizard.value = undefined
-        localStorage.removeItem('fastppt.creation-wizard')
+        localStorage.removeItem(`fastppt.creation-wizard:${projectId()}`)
       }
       return
     }
@@ -454,6 +470,7 @@ async function createConfiguredSession(input: {
     <WorkspaceHeader
       :workspace="workspaceLabel"
       :mode="workspaceMode"
+      @collaborate="selectWorkspaceMode('collaboration')"
       @command="runCommand"
       @search="commandPaletteOpen = true"
       @toggle-sidebar="sidebarVisible = !sidebarVisible"
@@ -485,10 +502,11 @@ async function createConfiguredSession(input: {
         预览
       </Button>
     </Nav>
+    <CollaborationPanel v-if="workspaceMode==='collaboration'" class="theme-catalog-page" />
     <ResourceGallery
-      v-if="workspaceMode === 'resources'"
+      v-else-if="workspaceMode === 'resources'"
       class="theme-catalog-page"
-      :can-apply="Boolean(previewStore.selectedDeck)"
+      :can-apply="collaboration.canWrite && Boolean(previewStore.selectedDeck)"
       :page="selectedPage"
       @choose="openPageEdit(selectedPage, $event)"
     />
@@ -544,7 +562,7 @@ async function createConfiguredSession(input: {
         "
         :selected-harness="sessionsStore.selectedHarness"
         @select-session="sessionsStore.selectSession"
-        @create-session="newSessionOpen = true"
+        @create-session="newSessionOpen = collaboration.canUseHarness"
         @rename-session="sessionsStore.renameSelectedSession"
         @fork-session="sessionsStore.forkSelectedSession"
         @retry-sessions="sessionsStore.load()"
@@ -616,7 +634,8 @@ async function createConfiguredSession(input: {
       <AgentWorkspace
         v-else
         class="workspace-agent"
-        :mode="workspaceMode"
+        :mode="workspaceMode==='files'?'files':'chat'"
+        :read-only="!collaboration.canWrite"
         :selected-file="filesStore.selectedFile"
         :draft="filesStore.draft"
         :dirty="filesStore.dirty"
@@ -645,7 +664,7 @@ async function createConfiguredSession(input: {
         @update-message-draft="sessionsStore.draft = $event"
         @attach="sessionsStore.addAttachment"
         @remove-attachment="sessionsStore.removeAttachment"
-        @create-session="newSessionOpen = true"
+        @create-session="newSessionOpen = collaboration.canUseHarness"
         @send="sendMessage"
         @cancel="sessionsStore.cancel"
         @resolve-approval="
@@ -750,7 +769,7 @@ async function createConfiguredSession(input: {
         ></Text
         >{{
           workspaceStore.workspace
-            ? '本地已连接'
+            ? '云端已连接'
             : workspaceStore.loading
               ? '正在连接…'
               : '重新连接'
