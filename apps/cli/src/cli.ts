@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 import { spawn } from 'node:child_process'
 import { access, readFile, realpath, stat } from 'node:fs/promises'
@@ -92,7 +92,7 @@ async function readRuntime(
 
 async function requestJson(url: string): Promise<unknown> {
   const response = await fetch(url, { signal: AbortSignal.timeout(5_000) })
-  const body = await response.json()
+  const body: unknown = await response.json()
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
   return body
 }

@@ -517,7 +517,7 @@ export class SlidevHost {
     if (managed.idleTimer) clearTimeout(managed.idleTimer)
     managed.idleTimer = undefined
     managed.expectedExit = true
-    if (managed.child.exitCode !== null || managed.child.signalCode !== null)
+    if (!managed.child.pid || managed.child.pid <= 0 || managed.child.exitCode !== null || managed.child.signalCode !== null)
       return
     managed.child.kill('SIGTERM')
     let exited = await this.#waitForExit(managed.child)

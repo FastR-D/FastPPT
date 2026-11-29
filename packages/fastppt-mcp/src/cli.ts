@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 import { basename, dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

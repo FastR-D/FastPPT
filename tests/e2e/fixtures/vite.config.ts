@@ -1,11 +1,11 @@
 import application from '../../../apps/web/vite.config.js'
 
 // Only the E2E server redirects to the authenticated project fixture.
-export default {
+const config: typeof application = {
   ...application,
   plugins: [...(application.plugins ?? []), {
     name: 'product-project-fixture',
-    configureServer(server: { middlewares: { use: (handler: (req: { url?: string }, res: { writeHead: (status: number, headers: Record<string, string>) => void; end: () => void }, next: () => void) => void) => void } }) {
+    configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.url === '/') {
           res.writeHead(302, { Location: '/workspace?project=e2e' })
@@ -27,3 +27,5 @@ export default {
     },
   },
 }
+
+export default config

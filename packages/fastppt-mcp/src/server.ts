@@ -276,7 +276,7 @@ export interface FastPptMcpServiceOptions {
   browserCapture?: BrowserCaptureDelegate
   imageProduction?: ImageProductionDelegate
   generatedImagesRoot?: string
-  fetch?: typeof fetch
+  fetch?: (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => ReturnType<typeof fetch>
 }
 
 function assertPublicHttpsUrl(value: string): URL {

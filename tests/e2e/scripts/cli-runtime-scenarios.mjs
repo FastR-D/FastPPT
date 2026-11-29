@@ -34,7 +34,7 @@ delete env.DISPLAY
 const samples = []
 async function run(args, code = 0) {
   const child = spawn(
-    process.execPath,
+    process.env.FASTPPT_BUN ?? 'bun',
     [cli, ...args, '--dir', root, '--json', '--timeout', '60000'],
     { env, stdio: ['ignore', 'pipe', 'pipe'] },
   )
@@ -94,7 +94,7 @@ await run([
 await stat(join(output, 'approved.pptx'))
 console.log('approved')
 const watch = spawn(
-  process.execPath,
+  process.env.FASTPPT_BUN ?? 'bun',
   [
     cli,
     'preview',

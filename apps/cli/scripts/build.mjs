@@ -18,6 +18,7 @@ const repositoryRoot = resolve(packageRoot, '../..')
 const outputRoot = join(packageRoot, 'dist')
 const runtimeRoot = join(outputRoot, 'runtime')
 const external = [
+  'bun:sqlite',
   '@fastppt/fonts',
   '@fastppt/slidewave',
   '@anthropic-ai/claude-agent-sdk',
@@ -28,7 +29,6 @@ const external = [
   '@iconify-json/mdi',
   '@modelcontextprotocol/sdk',
   '@slidev/cli',
-  'better-sqlite3',
   'chokidar',
   'drizzle-orm',
   'fastify',

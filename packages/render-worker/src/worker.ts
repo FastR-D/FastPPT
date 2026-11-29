@@ -1,3 +1,4 @@
+import type {} from './control-types.js'
 import { chromium } from 'playwright'
 import type { BrowserContext, Frame } from 'playwright'
 import { CaptureJobSchema } from '@fastppt/protocol'

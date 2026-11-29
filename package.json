@@ -22,7 +22,7 @@
     "start": "./bin/fastppt",
     "dev:server": "go run ./cmd/fastppt",
     "build:server": "go build -trimpath -o bin/fastppt ./cmd/fastppt",
-    "test:unit": "node --test scripts/*.test.mjs && pnpm --workspace-concurrency=2 --filter '!@fastppt/e2e' -r test"
+    "test:unit": "node --test scripts/*.test.mjs && pnpm --workspace-concurrency=2 --filter '!fastppt' --filter '!@fastppt/e2e' -r test"
   },
   "dependencies": {
     "@fix-webm-duration/fix": "^1.0.1",

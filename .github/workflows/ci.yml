@@ -41,8 +41,13 @@ jobs:
       - run: pnpm typecheck --concurrency=2
       - run: pnpm lint --concurrency=2
       - run: pnpm test:unit
+      - run: pnpm --filter @fastppt/slidewave build && pnpm --filter @fastppt/cli build
       - run: pnpm --filter @fastppt/web build && pnpm --filter @fastppt/render-worker build && pnpm build:server
       - run: go test ./...
+      - name: Verify native text capture in the project preview
+        run: |
+          pnpm --filter @fastppt/e2e exec playwright install --with-deps chromium
+          pnpm --filter @fastppt/e2e exec playwright test --grep "keeps source text body insets"
       - name: Require an immutable FastDeploy revision for a release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:

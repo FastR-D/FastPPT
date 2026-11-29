@@ -49,6 +49,7 @@ describe('theme registry', () => {
         .map((theme) => theme.manifest.id),
     ).toEqual([
       'slidev-theme-academy',
+      'slidev-theme-blank',
       'slidev-theme-crimson-violet',
       'slidev-theme-landing',
       'slidev-theme-whu-teaching',
@@ -182,6 +183,7 @@ describe('theme registry', () => {
     const registry = await loadThemeRegistry(builtInThemes)
     expect(registry.themes.map((theme) => theme.manifest.id)).toEqual([
       'slidev-theme-academy',
+      'slidev-theme-blank',
       'slidev-theme-crimson-violet',
       'slidev-theme-eloc',
       'slidev-theme-landing',

@@ -48,7 +48,7 @@ async function fixture(
     imageProduction?: ImageProductionDelegate
     generatedImagesRoot?: string
     themesRoot?: string
-    fetch?: typeof fetch
+    fetch?: (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => ReturnType<typeof fetch>
   } = {},
 ) {
   const workspaceRoot = await temporaryDirectory('fastppt-mcp-')

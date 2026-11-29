@@ -75,8 +75,13 @@ export class ClientHarnessAdapter implements HarnessAdapter {
         let type: UnifiedAgentEvent['type'] = event.type === 'activity' ? 'tool.updated' : event.type === 'run.interrupted' ? 'run.failed' : event.type
         let data: unknown = event.data
         if (event.type === 'assistant.delta') data = { delta: event.data.text }
-        if (event.type === 'approval.requested') data = { id: `${run.id}:${event.data.approvalId}`, harness: this.kind, sessionId: input.sessionId, runId: run.id, kind: 'command', title: 'Harness 请求审批', reason: String(event.data.reason ?? ''), command: null, cwd: null, affectedFiles: [], providerPayload: null }
-        if (event.type === 'approval.resolved') data = { ...event.data, approvalId: `${run.id}:${event.data.approvalId}` }
+        if (event.type === 'approval.requested' || event.type === 'approval.resolved') {
+          const approvalId = event.data.approvalId
+          if (typeof approvalId !== 'string' || !approvalId) throw new Error('Invalid Harness approval identifier')
+          data = event.type === 'approval.requested'
+            ? { id: `${run.id}:${approvalId}`, harness: this.kind, sessionId: input.sessionId, runId: run.id, kind: 'command', title: 'Harness 请求审批', reason: typeof event.data.reason === 'string' ? event.data.reason : '', command: null, cwd: null, affectedFiles: [], providerPayload: null }
+            : { ...event.data, approvalId: `${run.id}:${approvalId}` }
+        }
         if (event.type === 'run.completed' && baseline) {
           try { const paths = await applyWorkspaceResult(input.cwd, baseline, await this.client.files(input.sessionId)); data = { ...event.data, synchronizedFiles: paths } }
           catch (error) { type = 'run.failed'; data = { error: error instanceof Error ? error.message : 'Cloud workspace synchronization failed', remoteRunId: run.id } }

@@ -516,6 +516,7 @@ resourceIndex.entries.push({ id: 'font-qa', title: 'Local font QA', kind: 'layou
 await writeFile(resolve(fixtureResourcesRoot, 'index.json'), JSON.stringify(resourceIndex))
 process.env.FASTPPT_RESOURCES_ROOT = fixtureResourcesRoot
 
+process.env.FASTPPT_PREVIEW_PREFIX = '/api/projects/e2e/gateway'
 const app = await createGateway(
   {
     host: '127.0.0.1',
@@ -540,8 +541,8 @@ const app = await createGateway(
   },
 )
 // Product identity is a fixture; the Go suite verifies real CAS and ownership.
-app.get('/api/session', async () => ({ user: { id: 'e2e-user', role: 'user', enabled: true }, csrf: 'e2e' }))
-app.get('/api/projects/e2e', async () => ({ id: 'e2e', name: 'Browser fixture', revision: 1, payload: {}, archived: false }))
+app.get('/api/session', () => Promise.resolve({ user: { id: 'e2e-user', role: 'user', enabled: true }, csrf: 'e2e' }))
+app.get('/api/projects/e2e', () => Promise.resolve({ id: 'e2e', name: 'Browser fixture', revision: 1, payload: {}, archived: false }))
 await app.listen({ host: '127.0.0.1', port: 4317 })
 
 let closing = false

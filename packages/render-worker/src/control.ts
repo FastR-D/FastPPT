@@ -1,11 +1,5 @@
+import type {} from './control-types.js'
 import { CaptureBridge } from '@fastppt/slidewave/browser'
-import type { CaptureJob } from '@fastppt/protocol'
-
-declare global {
-  interface Window {
-    fastpptRender: (job: CaptureJob) => Promise<unknown>
-  }
-}
 
 let bridge: CaptureBridge | undefined
 window.fastpptRender = async (job) => {
