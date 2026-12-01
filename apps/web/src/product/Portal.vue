@@ -9,7 +9,7 @@ import ProjectActionModal from './ProjectActionModal.vue'
 import {roleLabel} from './api'
 import type {Team} from './api'
 import './portal.css'
-import './product-font'
+import {loadProductFont} from './product-font'
 import {isDark as dark,toggleColorMode} from '../color-mode'
 const props=defineProps<{name:string;description:string;kind:'figure'|'ppt'}>()
 type Tab='projects'|'archive'|'personal'|'team'|'shared'|'site'|'teams'|'account'|'users'|'settings'|'audit'
@@ -49,7 +49,7 @@ function updateUser(item:ProductUser,role:ProductUser['role'],enabled:boolean){v
 function saveSettings(){void action(async()=>{await productAPI('/api/admin/settings',{method:'PUT',body:JSON.stringify({registration:registration.value})});await loadAdmin();notice.value='设置已保存'})}
 function logout(){void action(async()=>{await productAPI('/api/auth/logout',{method:'POST',body:'{}'});location.assign('/')})}
 function auditLabel(action:string){return ({'user.update':'更新用户权限','settings.update':'更新站点设置','user.disable':'停用用户','user.role':'调整用户角色'} as Record<string,string>)[action]||action}
-onMounted(refresh)
+onMounted(() => { loadProductFont(); void refresh() })
 </script>
 <template>
   <Box class="product-shell" :class="{'product-public':landing||login}">

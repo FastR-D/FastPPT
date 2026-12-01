@@ -506,6 +506,12 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 		}
 		path = filepath.Join(a.Static, "index.html")
 	}
+	if filepath.Base(path) == "index.html" {
+		w.Header().Set("Cache-Control", "no-cache")
+	} else if versionedAsset.MatchString(clean) {
+		serveVersionedAsset(w, r, path)
+		return
+	}
 	http.ServeFile(w, r, path)
 }
 func (a *App) admin(w http.ResponseWriter, r *http.Request, u User) {

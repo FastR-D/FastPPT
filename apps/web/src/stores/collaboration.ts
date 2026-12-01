@@ -37,11 +37,11 @@ export const useCollaborationStore = defineStore('collaboration', () => {
   let timer: ReturnType<typeof setInterval> | undefined
   let stopped = true,
     loading: Promise<void> | undefined
-  async function refresh() {
+  async function refresh(initialAccess?: ProjectAccess) {
     if (loading) return loading
     loading = (async () => {
       try {
-        access.value = await productAPI<ProjectAccess>(projectURL('/access'))
+        access.value = initialAccess ?? await productAPI<ProjectAccess>(projectURL('/access'))
         if (!access.value.hasAccess) {
           location.assign(
             `/request-access/${encodeURIComponent(access.value.projectId)}`,
@@ -114,13 +114,13 @@ export const useCollaborationStore = defineStore('collaboration', () => {
         void refresh()
       }
     },
-    onResync: refresh,
+    onResync: () => refresh(),
   })
-  async function start() {
+  async function start(entry?: { user: ProductUser; access: ProjectAccess }) {
     stopped = false
     try {
-      user.value = await productAPI<ProductUser>('/api/session')
-      await refresh()
+      user.value = entry?.user ?? await productAPI<ProductUser>('/api/session')
+      await refresh(entry?.access)
       if (stopped) return
       stream.connect()
       await heartbeat()
@@ -173,7 +173,7 @@ export const useCollaborationStore = defineStore('collaboration', () => {
     slideIndex,
     canWrite,
     canUseHarness,
-    refresh,
+    refresh: () => refresh(),
     start,
     stop,
     mutate,

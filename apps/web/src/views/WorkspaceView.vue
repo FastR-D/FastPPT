@@ -10,9 +10,9 @@ import {
 } from 'vue'
 
 import { projectId } from '../product/api'
+import { workspaceEntry } from '../router'
 import CollaborationPanel from '../components/workspace/CollaborationPanel.vue'
 import {useCollaborationStore} from '../stores/collaboration'
-import AgentWorkspace from '../components/workspace/AgentWorkspace.vue'
 import EditorNavigation from '../components/workspace/EditorNavigation.vue'
 import ManagedStatusBadge from '../components/workspace/ManagedStatusBadge.vue'
 import PreviewPanel from '../components/workspace/PreviewPanel.vue'
@@ -48,6 +48,7 @@ import {
   type WorkspaceCommand,
 } from '../workspace/navigation.js'
 
+const AgentWorkspace = defineAsyncComponent(() => import('../components/workspace/AgentWorkspace.vue'))
 const NewSessionDialog = defineAsyncComponent(
   () => import('../components/workspace/NewSessionDialog.vue'),
 )
@@ -271,9 +272,9 @@ function runCommand(command: WorkspaceCommand): void {
 watch(()=>[filesStore.selectedFile?.path??previewStore.selectedDeck?.entryFile??'',selectedPage.value] as const,([path,page])=>{collaboration.activeFile=path;collaboration.slideIndex=page},{immediate:true})
 
 
-onMounted(async () => {
-  await collaboration.start()
-  if(controller.signal.aborted)return
+onMounted(() => {
+  const entry = workspaceEntry.value
+  void collaboration.start(entry?.projectId === projectId() ? entry : undefined)
   window.addEventListener('keydown', handleWorkspaceShortcut)
   void workspaceStore.load(controller.signal)
   void filesStore.start(controller.signal)
