@@ -1,4 +1,4 @@
-import { compressWorkspaceAssets } from './compress-workspace-assets'
+import { compressWorkspaceAssets } from './compress-workspace-assets.js'
 import vue from '@vitejs/plugin-vue'
 import UnoCSS from 'unocss/vite'
 import { defineConfig } from 'vite'
