@@ -43,6 +43,7 @@ type App struct {
 	seal                                                cipher.AEAD
 	harness                                             *url.URL
 	harnessHTTP                                         *http.Client
+	bridge                                              *harnessBridge
 }
 
 func (a *App) lockFiles(project string) func() {
@@ -130,6 +131,7 @@ func New(ctx context.Context) (*App, error) {
 		return nil, err
 	}
 	a.harness, err = harnessEndpoint(public, a.Listen)
+	a.bridge = newHarnessBridge(a.DB)
 	a.harnessHTTP = &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	if err != nil {
 		a.Close()
@@ -302,6 +304,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.callback(w, r)
 		return
 	}
+	if a.bridge != nil && strings.HasPrefix(path, "/api/harness-bridge/") {
+		a.bridge.serve(w, r)
+		return
+	}
 	if !strings.HasPrefix(path, "/api/") {
 		if r.Method != "GET" && r.Method != "HEAD" {
 			problem(w, 405, "method not allowed")
@@ -326,6 +332,15 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	u, token, err := a.authenticate(r)
 	if err != nil {
 		problem(w, 401, "请重新登录 FastCAS")
+		return
+	}
+	r = r.WithContext(context.WithValue(r.Context(), bridgeUserKey{}, u.ID))
+	if path == "/api/harness-connection" && a.bridge != nil {
+		a.bridge.pairing(w, r, u.ID)
+		return
+	}
+	if path == "/api/harness-options" && r.Method == "GET" {
+		a.harnessOptions(w, r, token)
 		return
 	}
 	if path == "/api/session" && r.Method == "GET" {

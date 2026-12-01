@@ -1,3 +1,5 @@
+import { connectLocalHarness } from '../product/local-harness'
+import { harnessHeaders, harnessPreference } from '../product/harness-preference'
 import {allowsWorkspaceRequest,currentProjectAccess} from '../product/permissions'
 import {
   PaletteSearchResponseSchema,
@@ -103,9 +105,13 @@ export function useGatewayClient() {
     init: RequestInit = {},
   ): Promise<T> {
     if(!allowsWorkspaceRequest(init.method??'GET',path))throw new Error('当前项目为只读模式，此操作需要编辑权限')
+    if (harnessPreference.value.source === 'local' && /^\/api\/v1\/(?:sessions|harnesses|approvals|palettes)(?:[/?]|$)/.test(path)) {
+      await connectLocalHarness()
+    }
     const response = await fetch(`${baseUrl}${path}`, {
       ...init,
       headers: {
+        ...harnessHeaders(),
         ...(init.body !== undefined
           ? { 'content-type': 'application/json' }
           : {}),

@@ -161,7 +161,11 @@ func (a *App) startHarnessTurn(w http.ResponseWriter, r *http.Request, u User, p
 		problem(w, 400, "消息内容无效")
 		return
 	}
-	profile, err := a.configuredProfile(r, kind)
+	profileRequest := r.Clone(r.Context())
+	profileRequest.Header.Set(harnessSourceHeader, a.harnessSource(r, "sessions/"+id))
+	profileRequest.Header.Set(harnessProfileHeader, str(meta["executionProfileId"]))
+	profileRequest.Header.Set(harnessProviderHeader, kind)
+	profile, err := a.configuredProfile(profileRequest, kind)
 	if err != nil {
 		problem(w, 503, err.Error())
 		return
@@ -240,7 +244,7 @@ func (a *App) startHarnessTurn(w http.ResponseWriter, r *http.Request, u User, p
 		return
 	}
 	runID := str(run["id"])
-	registered, err := a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind) VALUES($1,$2,'runs') ON CONFLICT DO NOTHING", runID, p.ID)
+	registered, err := a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind,source) VALUES($1,$2,'runs',$3) ON CONFLICT DO NOTHING", runID, p.ID, a.harnessSource(r, "sessions/"+id))
 	if err != nil {
 		problem(w, 503, "运行登记失败")
 		return

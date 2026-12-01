@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS product_audit (
 CREATE TABLE IF NOT EXISTS product_settings (id integer PRIMARY KEY CHECK(id=1), registration boolean NOT NULL DEFAULT true);
 INSERT INTO product_settings(id) VALUES(1) ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS product_harness_resources (id text PRIMARY KEY, project_id text NOT NULL REFERENCES product_projects(id), kind text NOT NULL CHECK(kind IN ('sessions','runs')));
+ALTER TABLE product_harness_resources ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS product_harness_pairings (user_id text PRIMARY KEY REFERENCES product_users(id) ON DELETE CASCADE, token_hash text NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS product_records (project_id text NOT NULL REFERENCES product_projects(id), kind text NOT NULL, id text NOT NULL, revision integer NOT NULL DEFAULT 1, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(project_id,kind,id));
 CREATE TABLE IF NOT EXISTS product_events(sequence bigserial PRIMARY KEY,project_id text NOT NULL REFERENCES product_projects(id),topic text NOT NULL,event jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS product_events_project ON product_events(project_id,sequence);

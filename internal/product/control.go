@@ -104,7 +104,13 @@ func (a *App) configuredProfile(r *http.Request, kind string) (object, error) {
 	if err != nil {
 		return nil, err
 	}
-	id := env("FASTPPT_"+strings.ToUpper(kind)+"_PROFILE", "fastppt-"+kind)
+	id := ""
+	if r.Header.Get(harnessProviderHeader) == kind {
+		id = r.Header.Get(harnessProfileHeader)
+	}
+	if id == "" {
+		id = env("FASTPPT_"+strings.ToUpper(kind)+"_PROFILE", "fastppt-"+kind)
+	}
 	for _, p := range profiles {
 		if p["id"] == id && p["provider"] == kind {
 			return p, nil
@@ -284,19 +290,23 @@ func (a *App) control(w http.ResponseWriter, r *http.Request, u User, p Project,
 			return true
 		}
 		now := time.Now().UTC().Format(time.RFC3339Nano)
-		session, err := a.callHarness(r, "POST", "sessions", object{"app": "fastppt", "projectId": p.ID, "profileId": profile["id"], "title": in.Title})
+		sessionInput := object{"app": "fastppt", "projectId": p.ID, "profileId": profile["id"], "title": in.Title}
+		if effort := r.Header.Get(harnessEffortHeader); effort != "" && r.Header.Get(harnessProviderHeader) == in.Harness {
+			sessionInput["reasoningEffort"] = effort
+		}
+		session, err := a.callHarness(r, "POST", "sessions", sessionInput)
 		if err != nil {
 			fail(err)
 			return true
 		}
 		id := str(session["id"])
-		_, err = a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind) VALUES($1,$2,'sessions')", id, p.ID)
+		_, err = a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind,source) VALUES($1,$2,'sessions',$3)", id, p.ID, a.harnessSource(r, "sessions"))
 		if err != nil {
 			fail(err)
 			return true
 		}
 		raw, _ := json.Marshal(in.Profile)
-		meta := object{"harness": in.Harness, "sessionId": id, "profile": in.Profile, "profileDigest": fileRevision(raw), "registryVersion": "harness-v1", "themeSkillId": nil, "themeSkillVersion": nil, "createdAt": now, "updatedAt": now, "alias": in.Title}
+		meta := object{"harness": in.Harness, "sessionId": id, "profile": in.Profile, "profileDigest": fileRevision(raw), "executionProfileId": profile["id"], "registryVersion": "harness-v1", "themeSkillId": nil, "themeSkillVersion": nil, "createdAt": now, "updatedAt": now, "alias": in.Title}
 		if err = a.saveRecord(r.Context(), p.ID, "session", id, meta); err != nil {
 			fail(err)
 			return true

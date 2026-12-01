@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HarnessSettings from '../../product/HarnessSettings.vue'
 import {currentProjectAccess} from '../../product/permissions'
 import {
   Aside,
@@ -6,6 +7,8 @@ import {
   Button,
   EmptyState,
   Loading,
+  Modal,
+  ModalBody,
   Form,
   Panel,
   Text,
@@ -35,6 +38,7 @@ const props = defineProps<{
 }>()
 
 const sessionQuery = shallowRef('')
+const harnessSettingsOpen = shallowRef(false)
 const filteredSessions = computed(() => {
   const query = sessionQuery.value.trim().toLocaleLowerCase()
   if (!query) return props.sessions
@@ -155,6 +159,10 @@ const harnessOptions: readonly SelectItem[] = [
         </Box>
       </Box>
       <Box class="session-filters">
+        <Button variant="quiet" size="sm" @click="harnessSettingsOpen = true">Harness</Button>
+        <Modal :open="harnessSettingsOpen" label="Harness 设置" @close="harnessSettingsOpen = false">
+          <ModalBody><HarnessSettings v-if="harnessSettingsOpen" @saved="harnessSettingsOpen = false" /></ModalBody>
+        </Modal>
         <Box class="harness-picker">
           <AppSelect
             id="fastppt-harness"

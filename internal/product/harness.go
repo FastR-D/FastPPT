@@ -15,8 +15,14 @@ import (
 	"golang.org/x/oauth2"
 )
 
+const harnessSourceHeader = "X-FastRD-Harness-Source"
+const harnessProviderHeader = "X-FastRD-Harness-Provider"
+const harnessProfileHeader = "X-FastRD-Harness-Profile"
+const harnessEffortHeader = "X-FastRD-Harness-Effort"
+const cloudHarnessEndpoint = "https://agenthost.fastrd.io/api/harness/v1"
 const localHarnessEndpoint = "http://127.0.0.1:4780/api/harness/v1"
 
+var errHarnessNotPaired = errors.New("本机 FastHarness 未连接，请启动本机服务后重试")
 var errLocalHarnessCredential = errors.New("本机 FastHarness 凭据不可用，请先启动桥接或检查凭据文件")
 
 func harnessEndpoint(public *url.URL, listen string) (*url.URL, error) {
@@ -60,8 +66,34 @@ func localHarnessCredential() (string, error) {
 	return token, nil
 }
 
+func (a *App) harnessSource(r *http.Request, path string) string {
+	parts := strings.Split(path, "/")
+	if a.DB != nil && len(parts) >= 2 && (parts[0] == "sessions" || parts[0] == "runs") {
+		var source string
+		if a.DB.QueryRowContext(r.Context(), "SELECT source FROM product_harness_resources WHERE id=$1 AND kind=$2", parts[1], parts[0]).Scan(&source) == nil {
+			return source
+		}
+	}
+	return r.Header.Get(harnessSourceHeader)
+}
+
 func (a *App) upstream(r *http.Request, token *oauth2.Token, path string, payload []byte) (*http.Response, error) {
+	source := a.harnessSource(r, path)
+	if source == "local" && a.harness.Scheme != "http" {
+		user, _ := r.Context().Value(bridgeUserKey{}).(string)
+		if a.bridge == nil || user == "" {
+			return nil, errHarnessNotPaired
+		}
+		if r.URL.RawQuery != "" {
+			path += "?" + r.URL.RawQuery
+		}
+		return a.bridge.request(r.Context(), user, r.Method, path, payload)
+	}
 	target := *a.harness
+	if source == "cloud" && target.Scheme != "https" {
+		cloud, _ := url.Parse(cloudHarnessEndpoint)
+		target = *cloud
+	}
 	target.Path = strings.TrimRight(target.Path, "/") + "/" + path
 	target.RawQuery = r.URL.RawQuery
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, target.String(), bytes.NewReader(payload))
@@ -69,7 +101,7 @@ func (a *App) upstream(r *http.Request, token *oauth2.Token, path string, payloa
 		return nil, err
 	}
 	var bearer string
-	if a.harness.Scheme == "http" {
+	if target.Scheme == "http" {
 		bearer, err = localHarnessCredential()
 		if err != nil {
 			return nil, err
@@ -85,7 +117,7 @@ func (a *App) upstream(r *http.Request, token *oauth2.Token, path string, payloa
 	return a.harnessHTTP.Do(req)
 }
 func harnessUpstreamError(w http.ResponseWriter, err error) {
-	if errors.Is(err, errLocalHarnessCredential) {
+	if errors.Is(err, errLocalHarnessCredential) || errors.Is(err, errHarnessNotPaired) {
 		problem(w, 503, err.Error())
 		return
 	}
@@ -116,7 +148,7 @@ func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Pro
 		return
 	}
 	if path == "sessions" && r.Method == "GET" {
-		rows, err := a.DB.QueryContext(r.Context(), "SELECT id FROM product_harness_resources WHERE project_id=$1 AND kind='sessions'", p.ID)
+		rows, err := a.DB.QueryContext(r.Context(), "SELECT id FROM product_harness_resources WHERE project_id=$1 AND kind='sessions' AND (source=$2 OR source='' AND $3)", p.ID, a.harnessSource(r, path), a.harnessSource(r, path) == "" || a.harnessSource(r, path) == "local" && a.harness.Scheme == "http" || a.harnessSource(r, path) == "cloud" && a.harness.Scheme == "https")
 		if err != nil {
 			problem(w, 503, "会话读取失败")
 			return
@@ -161,10 +193,11 @@ func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Pro
 		}
 		if path == "sessions" {
 			var in struct {
-				App       string `json:"app"`
-				ProjectID string `json:"projectId"`
-				ProfileID string `json:"profileId"`
-				Title     string `json:"title"`
+				App             string `json:"app"`
+				ProjectID       string `json:"projectId"`
+				ProfileID       string `json:"profileId"`
+				ReasoningEffort string `json:"reasoningEffort,omitempty"`
+				Title           string `json:"title"`
 			}
 			if json.Unmarshal(payload, &in) != nil || len(in.Title) > 200 {
 				problem(w, 400, "会话参数无效")
@@ -227,7 +260,7 @@ func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Pro
 		if path != "sessions" {
 			kind = "runs"
 		}
-		registered, err := a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", item.ID, p.ID, kind)
+		registered, err := a.DB.ExecContext(r.Context(), "INSERT INTO product_harness_resources(id,project_id,kind,source) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", item.ID, p.ID, kind, a.harnessSource(r, path))
 		if err != nil {
 			problem(w, 503, "任务登记失败，请使用相同 requestId 重试")
 			return
@@ -259,4 +292,56 @@ func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Pro
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.StatusCode)
 	_, _ = w.Write(data)
+}
+
+func (a *App) harnessOptions(w http.ResponseWriter, r *http.Request, token *oauth2.Token) {
+	source := r.URL.Query().Get("source")
+	if source != "cloud" && source != "local" {
+		problem(w, 400, "执行环境无效")
+		return
+	}
+	r = r.Clone(r.Context())
+	r.Header.Set(harnessSourceHeader, source)
+	r.URL.RawQuery = ""
+	resp, err := a.upstream(r, token, "profiles", nil)
+	if err != nil {
+		harnessUpstreamError(w, err)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 401 || resp.StatusCode == 403 {
+		problem(w, 403, "FastCAS 尚未授权此执行环境")
+		return
+	}
+	var entries []struct {
+		ID                      string   `json:"id"`
+		Name                    string   `json:"name"`
+		Provider                string   `json:"provider"`
+		Model                   string   `json:"model"`
+		Policy                  string   `json:"policy"`
+		Apps                    []string `json:"apps"`
+		ReasoningEffort         string   `json:"reasoningEffort,omitempty"`
+		AllowedReasoningEfforts []string `json:"allowedReasoningEfforts,omitempty"`
+	}
+	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&entries) != nil {
+		problem(w, 502, "无法读取 Harness 配置")
+		return
+	}
+	visible := entries[:0]
+	for _, entry := range entries {
+		if entry.Policy != "workspace" {
+			continue
+		}
+		for _, app := range entry.Apps {
+			if app == "fastppt" {
+				visible = append(visible, entry)
+				break
+			}
+		}
+	}
+	if visible == nil {
+		respond(w, 200, []any{})
+		return
+	}
+	respond(w, 200, visible)
 }

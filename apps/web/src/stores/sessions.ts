@@ -1,10 +1,11 @@
+import { harnessPreference } from '../product/harness-preference'
 import {currentProjectAccess} from '../product/permissions'
 import {
   ApprovalRequestSchema,
   UnifiedAgentEventSchema,
 } from '@fastppt/protocol'
 import { defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
+import { watch, computed, shallowRef } from 'vue'
 import { z } from 'zod'
 
 import {
@@ -34,7 +35,7 @@ import type {
 export const useSessionsStore = defineStore('sessions', () => {
   const client = useGatewayClient()
   const harnesses = shallowRef<readonly HarnessStatus[]>([])
-  const selectedHarness = shallowRef<HarnessKind>('claude')
+  const selectedHarness = shallowRef<HarnessKind>(harnessPreference.value.provider ?? 'claude')
   const sessions = shallowRef<readonly SessionSummary[]>([])
   const skillStatuses = shallowRef<readonly SkillInstallStatus[]>([])
   const mcpStatuses = shallowRef<readonly McpConfigStatus[]>([])
@@ -704,6 +705,11 @@ export const useSessionsStore = defineStore('sessions', () => {
     approvals.value = []
     await load()
   }
+
+  watch(harnessPreference, preference => {
+    if (preference.provider && preference.provider !== selectedHarness.value) void selectHarness(preference.provider)
+    else void resyncSessions()
+  })
 
   return {
     harnesses,
