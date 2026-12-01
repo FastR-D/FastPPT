@@ -102,6 +102,7 @@ jobs:
       - name: Transfer changed files and activate
         env:
           BUNDLE_DIR: ${{ runner.temp }}/fastdeploy-bundle
+          FASTDEPLOY_UPLOAD_TIMEOUT: '900'
           SSH_HOST: ${{ secrets.FASTRD_SSH_HOST }}
           SSH_PORT: ${{ secrets.FASTRD_SSH_PORT }}
           SSH_USER: ${{ secrets.FASTRD_SSH_USER }}
