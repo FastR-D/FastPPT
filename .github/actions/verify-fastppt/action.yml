@@ -1,0 +1,37 @@
+name: Verify FastPPT
+description: Install, test and build the FastPPT runtime
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: pnpm
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: '1.4.5'
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    - run: pnpm --filter @fastppt/fonts verify-fonts
+      shell: bash
+    - run: pnpm typecheck --concurrency=2
+      shell: bash
+    - run: pnpm lint --concurrency=2
+      shell: bash
+    - run: pnpm test:unit
+      shell: bash
+    - run: pnpm --filter @fastppt/slidewave build && pnpm --filter @fastppt/cli build
+      shell: bash
+    - run: pnpm --filter @fastppt/web build && pnpm --filter @fastppt/render-worker build && pnpm build:server
+      shell: bash
+    - run: go test ./...
+      shell: bash
+    - name: Verify native text capture in the project preview
+      shell: bash
+      run: |
+        pnpm --filter @fastppt/e2e exec playwright install --with-deps chromium
+        pnpm --filter @fastppt/e2e exec playwright test --grep "keeps source text body insets"

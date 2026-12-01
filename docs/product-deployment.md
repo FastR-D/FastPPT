@@ -43,6 +43,8 @@ AgentHost 转发每位用户的访问令牌到 FastHarness。Runtime 的 `FASTCA
 
 本次源码变更不等于生产部署已完成。实际域名、OIDC 注册、数据库和服务器私密环境需要使用已有基础设施配置。
 
+版本标签在同一台 CI runner 上验证、构建和部署，不经过 GitHub Actions 的完整运行包上传与下载。FastDeploy 按 SHA-256 复用部署主机已有的字体、依赖和素材，只传缺失的文件。首次部署或增量准备失败时，传输器仍可部署完整运行包。普通分支与 PR 只运行验证。需要保留完整运行包时，可手动选择 `archive_runtime`。
+
 CI 使用仓库变量 `FASTDEPLOY_REF`（40 位已发布提交 SHA），只在标签/手动打包时要求配置；普通 PR 与主分支执行构建验证。另需变量 `FASTCAS_ISSUER`、`AGENTHOST_HARNESS_URL`，以及产品 `FASTPPT_RUNTIME_SECRETS` JSON secret（包含同名前缀的 FASTCAS_CLIENT_SECRET、SESSION_KEY，可包含 ADMIN_SUBJECT）。SSH 使用既有 FASTRD_SSH_* secrets，PostgreSQL 密码仅在部署主机读取。
 
 云端 profile 的 `subjects` 使用 `issuer|sub`，例如 `https://cas.fastrd.io|<用户 sub>`；本站 `ADMIN_SUBJECT` 仍仅填写原始 sub。这样切换 issuer 不会复用另一身份源的历史工作区。
