@@ -27,7 +27,11 @@
     "@fastppt/markdown": "workspace:*",
     "markdown-it": "^15.0.3",
     "@fastrd/ui-vue": "0.5.0",
-    "@fastrd/ui-foundation": "0.5.0"
+    "@fastrd/ui-foundation": "0.5.0",
+    "@assistant-ui/core": "0.3.38",
+    "@assistant-ui/store": "0.3.25",
+    "@assistant-ui/tap": "0.9.27",
+    "@assistant-ui/vue": "0.0.8"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.11",
@@ -37,6 +41,7 @@
     "vitest": "catalog:",
     "vue": "^3.5.45",
     "vue-tsc": "^3.3.14",
-    "@types/markdown-it": "14.1.2"
+    "@types/markdown-it": "14.1.2",
+    "@types/react": "19.2.8"
   }
 }

@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import {
+  Alert,
   Box,
   Button,
   Field,
   Form,
+  Footer,
+  Header,
   Heading,
   Modal,
+  ModalBody,
   Select,
   Text,
   TextArea,
   TextField,
 } from '@fastrd/ui-vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { Icon } from '../ui/index.js'
 import { jsonRequest, productAPI, projectRoles } from '../../product/api'
 import '../../product/collaboration.css'
 const props = defineProps<{
@@ -26,7 +31,11 @@ const email = ref(''),
   link = ref(''),
   error = ref(''),
   busy = ref(false)
+const roles = computed(() => props.team
+  ? [{ value: 'member', label: '成员' }, ...(props.allowAdmin ? [{ value: 'admin', label: '管理员' }] : [])]
+  : projectRoles)
 async function submit() {
+  if (busy.value || link.value) return
   busy.value = true
   error.value = ''
   try {
@@ -54,59 +63,34 @@ async function copy() {
   }
 }
 </script>
+
 <template>
-  <Modal open label="邀请协作者" @close="emit('close')"
-  >
-    <Form class="collab-dialog" @submit.prevent="submit"
-    >
-      <Heading as="h2">邀请协作者</Heading
-      ><Field
-      >
-        受邀邮箱（留空允许持有链接的人加入）<TextField
-          v-model="email"
-          type="email" />
-      </Field
-      ><Field
-      >
-        角色<Select
-          :value="role"
-          :options="
-            team
-              ? allowAdmin
-                ? [
-                  { value: 'member', label: '成员' },
-                  { value: 'admin', label: '管理员' },
-                ]
-                : [{ value: 'member', label: '成员' }]
-              : projectRoles
-          "
-          @change="role = $event" />
-      </Field
-      ><Field>邀请附言<TextArea v-model="message" maxlength="4000" /></Field
-      ><Text as="p">邀请链接 7 天内有效，仅可接受一次。</Text
-      ><Text v-if="error" role="alert">{{ error }}</Text
-      ><Box v-if="link"
-      >
-        <TextField :model-value="link" readonly aria-label="邀请链接" /><Button
-          variant="secondary"
-          @click="copy"
-        >
-          复制链接
-        </Button
-        >
-      </Box
-      ><Box class="collab-actions"
-      >
-        <Button variant="quiet" @click="emit('close')">关闭</Button
-        ><Button type="submit" :disabled="busy" variant="primary"
-        >
-          生成邀请链接
-        </Button
-        >
-      </Box
-      >
-    </Form
-    >
-  </Modal
-  >
+  <Modal open :label="team ? '邀请团队成员' : '邀请协作者'" @close="emit('close')">
+    <Form @submit.prevent="submit">
+      <Header>
+        <Heading as="h2">{{ team ? '邀请团队成员' : '邀请协作者' }}</Heading>
+        <Button variant="icon" aria-label="关闭" @click="emit('close')"><Icon name="close" /></Button>
+      </Header>
+      <ModalBody class="collab-form">
+        <template v-if="link">
+          <Alert tone="success">邀请已创建，链接仅可使用一次，7 天后到期。</Alert>
+          <Box class="collab-actions">
+            <TextField :model-value="link" readonly aria-label="邀请链接" />
+            <Button variant="secondary" @click="copy">复制链接</Button>
+          </Box>
+        </template>
+        <template v-else>
+          <Field>受邀邮箱（可选）<TextField v-model="email" type="email" maxlength="320" /></Field>
+          <Field>角色<Select :value="role" :options="roles" @change="role = $event" /></Field>
+          <Field>邀请附言<TextArea v-model="message" maxlength="4000" rows="2" /></Field>
+          <Text>不填邮箱时，持有链接的人可加入。</Text>
+        </template>
+        <Alert v-if="error" tone="danger">{{ error }}</Alert>
+      </ModalBody>
+      <Footer>
+        <Button variant="quiet" @click="emit('close')">{{ link ? '完成' : '取消' }}</Button>
+        <Button v-if="!link" type="submit" :disabled="busy" variant="primary">生成邀请链接</Button>
+      </Footer>
+    </Form>
+  </Modal>
 </template>

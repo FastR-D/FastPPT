@@ -1,0 +1,11 @@
+{
+  "name": "FastPPT reference catalog",
+  "publications": true,
+  "entries": [
+    { "id": "fastppt", "kind": "skill", "title": "FastPPT deck authoring", "summary": "Slidev workspace decks, assets, themes, research and editable exports", "path": "packages/fastppt-skill/SKILL.md" },
+    { "id": "ppt-generate", "kind": "skill", "title": "Generate a presentation", "summary": "End-to-end slide generation, layout, theme, review and rendering", "path": "packages/fastppt-skill/ppt-generate/SKILL.md" },
+    { "id": "editable-visuals", "kind": "skill", "title": "Editable presentation visuals", "summary": "Diagrams, figure choices and editable layout", "path": "packages/fastppt-skill/editable-visuals/SKILL.md" },
+    { "id": "resources", "kind": "reference", "title": "FastPPT asset search", "summary": "Source guidance for finding reusable visual resources and attributions", "path": "packages/resources/SKILL.md" },
+    { "id": "narrative", "kind": "reference", "title": "Narrative theme", "summary": "Theme-specific deck layout, typography and composition", "path": "themes/slidev-theme-narrative/agent/SKILL.md" }
+  ]
+}

@@ -1,7 +1,5 @@
 import '@unocss/reset/tailwind.css'
 import 'virtual:uno.css'
-import '@fastrd/ui-foundation/tokens.css'
-import '@fastrd/ui-foundation/controls.css'
 import './styles/app.css'
 import './fastui.css'
 import { fastpptIconUrl } from './components/ui/index.js'

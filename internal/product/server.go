@@ -42,6 +42,7 @@ type App struct {
 	Public, Listen, Static, Issuer, ClientID, Bootstrap string
 	seal                                                cipher.AEAD
 	harness                                             *url.URL
+	harnessHTTP                                         *http.Client
 }
 
 func (a *App) lockFiles(project string) func() {
@@ -128,10 +129,11 @@ func New(ctx context.Context) (*App, error) {
 		a.Close()
 		return nil, err
 	}
-	a.harness, err = url.Parse(env("FASTPPT_HARNESS_URL", "http://127.0.0.1:4781/api/harness/v1"))
-	if err != nil || !secureURL(a.harness) || a.harness.User != nil || a.harness.RawQuery != "" || a.harness.Fragment != "" {
+	a.harness, err = harnessEndpoint(public, a.Listen)
+	a.harnessHTTP = &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if err != nil {
 		a.Close()
-		return nil, errors.New("invalid Harness URL")
+		return nil, err
 	}
 	a.render = newRenderPool()
 	a.render.hydrate = a.hydrateProjectDir
@@ -142,6 +144,9 @@ func secureURL(u *url.URL) bool {
 	return u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1")
 }
 func (a *App) Close() {
+	if a.harnessHTTP != nil {
+		a.harnessHTTP.CloseIdleConnections()
+	}
 	a.telemetry.close()
 	if a.render != nil {
 		a.render.close()

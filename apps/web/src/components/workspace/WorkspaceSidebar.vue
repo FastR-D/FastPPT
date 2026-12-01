@@ -4,6 +4,8 @@ import {
   Aside,
   Box,
   Button,
+  EmptyState,
+  Loading,
   Form,
   Panel,
   Text,
@@ -209,18 +211,11 @@ const harnessOptions: readonly SelectItem[] = [
             </Text>
           </Text>
         </Button>
-        <Box v-if="!filteredSessions.length" class="files-empty">
-          {{
-            sessionsLoading
-              ? '读取会话…'
-              : sessionQuery
-                ? '没有匹配的会话'
-                : '暂无会话，点击 + 开始创建'
-          }}
-        </Box>
+        <Loading v-if="sessionsLoading && !filteredSessions.length" label="读取会话…" />
+        <EmptyState v-else-if="!filteredSessions.length" :title="sessionQuery ? '没有匹配的会话' : '暂无会话'" />
         <Button
           v-if="hasMoreSessions && !sessionQuery"
-          variant="quiet"
+          variant="secondary"
           class="load-more-sessions"
           type="button"
           :disabled="sessionsLoading || sessionsLoadingMore"

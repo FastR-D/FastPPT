@@ -29,6 +29,7 @@ const moduleDirectory = dirname(fileURLToPath(import.meta.url))
 const runtimeDirectory=argument('--runtime-gateway')?dirname(resolve(argument('--runtime-gateway')!)):basename(moduleDirectory)==='runtime'?moduleDirectory:undefined
 const runtime = await createFastPptRuntime({
   workspaceRoot: resolve(input.workspaceRoot),
+  workspaceOnly: process.argv.includes('--workspace-only'),
   themesRoot: resolve(input.themesRoot),
   commonSkillRoot: resolve(input.commonSkillRoot),
   ...(runtimeDirectory?{renderRuntimePaths:{gatewayEntry:resolve(argument('--runtime-gateway')??join(runtimeDirectory,'runtime-gateway.js')),workerEntry:resolve(argument('--render-worker')??join(runtimeDirectory,'render-worker.js')),controlPath:resolve(argument('--render-control')??join(runtimeDirectory,'render-control.js')),themesRoot:resolve(input.themesRoot),commonSkillRoot:resolve(input.commonSkillRoot),mcpServerEntry:fileURLToPath(import.meta.url),slidevRunnerPath:resolve(runtimeDirectory,'../runner.mjs')}}:{}),

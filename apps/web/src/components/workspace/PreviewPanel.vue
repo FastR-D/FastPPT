@@ -711,7 +711,8 @@ function forwardAnimationPreview(event: Event): void {
       version: SLIDEWAVE_CAPTURE_PROTOCOL_VERSION,
       motionPreference,
       slide: detail.slide,
-      effect: detail.effect,
+      // Vue can expose timeline effects as proxies, which postMessage cannot clone.
+      effect: detail.effect == null ? undefined : JSON.parse(JSON.stringify(detail.effect)) as unknown,
       elapsedMs: detail.elapsedMs,
       reset: detail.reset,
     },

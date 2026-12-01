@@ -118,13 +118,8 @@ onUnmounted(() => {
   <Panel class="resource-gallery" :class="{ compact }" aria-label="版式资源库">
     <Header
     >
-      <Box
-      >
-        <Text as="small">COMPOSITION LIBRARY</Text
-        ><Heading as="h1">版式与逻辑图</Heading
-        ><Text as="p">按内容关系寻找结构，与当前主题组合使用。</Text>
-      </Box
-      ><Text>{{ total.toLocaleString() }} 个候选</Text>
+      <Heading as="h1">版式与逻辑图</Heading>
+      <Text>{{ total.toLocaleString() }} 个候选</Text>
     </Header
     >
     <Form class="search-tools" @submit.prevent="load">

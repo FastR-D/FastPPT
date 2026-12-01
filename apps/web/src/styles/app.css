@@ -1,27 +1,6 @@
 /* Host layout vocabulary; the palette and controls are owned by FastUI. */
 :root {
-  --color-canvas: var(--fastui-page);
-  --color-panel: var(--fastui-surface);
-  --color-panel-raised: var(--fastui-raised);
-  --color-preview-shell: var(--fastui-workspace);
-  --color-border: var(--fastui-border);
-  --color-border-strong: var(--fastui-border-strong);
-  --color-text: var(--fastui-text);
-  --color-secondary: var(--fastui-secondary);
-  --color-muted: var(--fastui-muted);
-  --color-placeholder: var(--fastui-muted);
-  --color-accent: var(--fastui-focus);
-  --color-accent-strong: var(--fastui-focus);
-  --color-accent-fill: var(--fastui-primary);
-  --color-accent-hover: var(--fastui-primary-hover);
-  --color-accent-disabled: var(--fastui-disabled);
-  --color-brand: var(--fastui-focus);
-  --color-on-accent: var(--fastui-on-primary);
-  --color-selected: var(--fastui-selected);
-  --color-hover: var(--fastui-raised);
-  --color-danger: var(--fastui-danger);
   --color-danger-soft: color-mix(in srgb, var(--fastui-danger) 10%, var(--fastui-surface));
-  --color-warning: var(--fastui-warning);
   --color-warning-soft: color-mix(in srgb, var(--fastui-warning) 10%, var(--fastui-surface));
   --color-success: var(--fastui-success);
   --color-disabled: var(--fastui-disabled);

@@ -25,6 +25,12 @@ Go 产品服务（127.0.0.1:4318）
 - 将浏览器中的 Slidev 页面导出为可继续编辑的 PPTX。
 - 本地工作区与云端项目分别保存文件、缓存和导出；云端身份、项目版本和管理审计使用 PostgreSQL。
 
+### 本机模型与 MCP
+
+在同级 Fastharness 仓库运行 `bun run setup:mcp`、`bun start` 和 `bun run setup:local`。FastPPT 默认通过 Go 产品服务连接本机 `127.0.0.1:4780`，同一用户启动时自动读取桥接凭据。使用其他端口可设置 `FASTPPT_HARNESS_URL`，使用其他凭据文件可设置 `FASTPPT_HARNESS_TOKEN_FILE`。
+
+本机工作区使用 `fastppt-codex` profile。FastHarness 会加载基础技能、匹配的主题技能和两套 MCP 工具。工作区工具提供主题、素材、幻灯片读取与修改，项目文件经快照同步和冲突检查回写。参考目录提供技能与资源说明，可通过 Crossref 检索公开论文题名和 DOI。
+
 ## 使用代码
 
 ### 环境要求

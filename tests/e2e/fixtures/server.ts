@@ -55,6 +55,7 @@ class BrowserFixtureHarness implements HarnessAdapter {
   readonly sessions = new Map<string, UnifiedMessage[]>()
   #sessionCounter = 0
   #runCounter = 0
+  #pendingApprovals = new Map<string, (decision: ApprovalDecisionInput['decision']) => void>()
 
   constructor(readonly kind: HarnessKind) {
     this.sessions.set(`${kind}-history-1`, [])
@@ -181,6 +182,27 @@ class BrowserFixtureHarness implements HarnessAdapter {
       evidence: null,
       simulated: true,
     })
+    if (input.content.endsWith('[require review]')) {
+      const approvalId = runId + '-review'
+      const decision = new Promise<ApprovalDecisionInput['decision']>(resolve => this.#pendingApprovals.set(approvalId, resolve))
+      try {
+        yield event('approval.requested', {
+          id: approvalId,
+          harness: this.kind,
+          sessionId: input.sessionId,
+          runId,
+          kind: 'command',
+          title: '确认格式检查',
+          reason: '检查演示文稿格式',
+          command: 'pnpm lint',
+          cwd: input.cwd,
+          providerPayload: {},
+        })
+        yield event('approval.resolved', { approvalId, decision: await decision })
+      } finally {
+        this.#pendingApprovals.delete(approvalId)
+      }
+    }
     yield event('assistant.delta', {
       delta: `Streaming ${input.themeSkillId}`,
     })
@@ -203,8 +225,8 @@ class BrowserFixtureHarness implements HarnessAdapter {
     return Promise.resolve()
   }
 
-  approveRequest(_input: ApprovalDecisionInput): Promise<void> {
-    void _input
+  approveRequest(input: ApprovalDecisionInput): Promise<void> {
+    this.#pendingApprovals.get(input.approvalId)?.(input.decision)
     return Promise.resolve()
   }
 

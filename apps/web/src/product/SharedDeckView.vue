@@ -6,7 +6,6 @@ import {
   Field,
   Form,
   Heading,
-  Link,
   Main,
   Select,
   Text,
@@ -16,6 +15,7 @@ import {
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { parseSlidevDocument } from '@fastppt/markdown/parser'
+import ActionLink from '../components/ui/ActionLink.vue'
 import { productAPI, jsonRequest } from './api'
 import type { CommentThread } from './api'
 import './collaboration.css'
@@ -101,7 +101,7 @@ onUnmounted(() => {
 <template>
   <Main class="collab-public"
   >
-    <Link href="/">FastPPT</Link
+    <ActionLink variant="quiet" href="/">FastPPT</ActionLink
     ><Text v-if="error" as="p" role="alert" class="collab-error">
       {{
         error

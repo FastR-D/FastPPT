@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Box, Button, Header, Text, Link, Disclosure, DisclosureTrigger } from '@fastrd/ui-vue'
-import {computed,ref} from 'vue'
+import { Alert, Avatar, Badge, Box, Button, Header, Kbd, Text } from '@fastrd/ui-vue'
+import {computed,nextTick,ref,useTemplateRef,type ComponentPublicInstance} from 'vue'
 import {useCollaborationStore} from '../../stores/collaboration'
 import {useFilesStore} from '../../stores/files'
 import {roleLabel,projectURL,productAPI} from '../../product/api'
+import ActionLink from '../ui/ActionLink.vue'
 import InviteDialog from './InviteDialog.vue'
 import ShareDialog from './ShareDialog.vue'
 import { BrandMark, Icon as AppIcon } from '../ui/index.js'
@@ -22,7 +23,37 @@ const emit = defineEmits<{
   toggleSidebar: []
 }>()
 const collaboration=useCollaborationStore(),files=useFilesStore(),inviteOpen=ref(false),shareOpen=ref(false),accountError=ref('')
-const syncLabel=computed(()=>!collaboration.canWrite?'只读模式':files.saving?'正在同步…':files.error||files.externalChange?'同步需要处理':files.dirty?'有未保存更改':collaboration.connectionStatus!=='connected'?'正在连接云端…':'云端已同步')
+const syncLabel=computed(()=>!collaboration.canWrite?'只读模式':files.saving?'正在同步…':files.error||files.externalChange?'同步需要处理':files.dirty?'有未保存更改':collaboration.connectionStatus!=='connected'?'正在连接云端…':'')
+const accountOpen = ref(false)
+const accountMenu = useTemplateRef<ComponentPublicInstance>('accountMenu')
+function accountElement() {
+  const root: unknown = accountMenu.value instanceof HTMLElement ? accountMenu.value : accountMenu.value?.$el
+  return root instanceof HTMLElement ? root : undefined
+}
+async function openAccount(focus = false) {
+  accountOpen.value = true
+  if (focus) {
+    await nextTick()
+    accountElement()?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  }
+}
+function closeAccount(restoreFocus = false) {
+  accountOpen.value = false
+  if (restoreFocus) accountElement()?.querySelector<HTMLButtonElement>('.account-trigger')?.focus()
+}
+function accountFocusOut(event: FocusEvent) {
+  if (!accountElement()?.contains(event.relatedTarget as Node | null)) closeAccount()
+}
+function accountKey(event: KeyboardEvent) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  const items = [...(accountElement()?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+  if (!items.length) return
+  event.preventDefault()
+  const current = items.findIndex(item => item === document.activeElement)
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+    : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+  items[next]?.focus()
+}
 async function logout(){try{await productAPI('/api/auth/logout',{method:'POST',body:'{}'});location.assign('/')}catch(e){accountError.value=(e as Error).message}}
 </script>
 
@@ -31,13 +62,13 @@ async function logout(){try{await productAPI('/api/auth/logout',{method:'POST',b
     <Box class="brand-block">
       <BrandMark class="brand-mark" /><Text as="strong">FastPPT</Text>
     </Box>
-    <Link class="panel-link" href="/panel">返回面板</Link>
+    <ActionLink class="panel-link" variant="quiet" href="/panel"><AppIcon name="panel" />返回面板</ActionLink>
     <Box class="workspace-breadcrumb">
       <Text :title="workspace">{{ collaboration.project?.name||workspace }}</Text
       ><AppIcon name="chevron" /><Text>{{ workspaceModeLabels[mode] }}</Text>
     </Box>
-    <Text class="cloud-badge">{{ collaboration.project?.teamName||'个人项目' }} · {{ roleLabel(collaboration.access?.myRole||'') }}</Text>
-    <Text class="sync-label" role="status">{{ syncLabel }}</Text>
+    <Badge class="cloud-badge">{{ collaboration.project?.teamName||'个人项目' }} · {{ roleLabel(collaboration.access?.myRole||'') }}</Badge>
+    <Badge v-if="syncLabel" class="sync-label" role="status">{{ syncLabel }}</Badge>
     <Button
       variant="quiet"
       class="command-trigger"
@@ -47,14 +78,24 @@ async function logout(){try{await productAPI('/api/auth/logout',{method:'POST',b
       @click="emit('search')"
     >
       <AppIcon name="search" /><Text>搜索功能或运行命令</Text
-      ><Text as="kbd">⌘ / Ctrl ⇧ P</Text>
+      ><Kbd>Ctrl / ⌘ + Shift + P</Kbd>
     </Button>
     <Box class="header-actions">
       <Box class="online-peers"><Text v-for="peer in collaboration.peers.slice(0,3)" :key="peer.clientId" class="peer-avatar" :title="peer.name">{{ peer.name.slice(0,1) }}</Text></Box>
-      <Button variant="quiet" @click="emit('collaborate')">协作 {{ collaboration.peers.length }}</Button>
+      <Button variant="quiet" @click="emit('collaborate')">协作</Button>
       <Button v-if="collaboration.access?.canInvite" variant="quiet" @click="shareOpen=true">分享</Button>
       <Button v-if="collaboration.access?.canInvite" variant="quiet" @click="inviteOpen=true">邀请</Button>
-      <Disclosure class="account-menu"><DisclosureTrigger>{{ collaboration.user?.name||'账户' }}</DisclosureTrigger><Box class="account-content"><Text>{{ collaboration.user?.name }}</Text><Text>{{ collaboration.user?.email }}</Text><Link href="/panel">项目面板</Link><Button variant="quiet" @click="logout">退出登录</Button><Text v-if="accountError" role="alert">{{ accountError }}</Text></Box></Disclosure>
+      <Box ref="accountMenu" class="account-menu" @focusout="accountFocusOut" @keydown.esc.stop="closeAccount(true)">
+        <Button variant="quiet" class="account-trigger" aria-label="账户菜单" aria-haspopup="menu" :aria-expanded="accountOpen" @click="accountOpen ? closeAccount() : openAccount()" @keydown.down.prevent="openAccount(true)">
+          <Avatar :name="collaboration.user?.name || '账户'" size="sm" />
+        </Button>
+        <Box v-if="accountOpen" class="account-content" role="menu" aria-label="账户菜单" @keydown="accountKey">
+          <Box v-if="collaboration.user" class="account-identity"><Text as="strong">{{ collaboration.user.name }}</Text><Text>{{ collaboration.user.email }}</Text></Box>
+          <ActionLink variant="quiet" href="/panel" role="menuitem">项目面板</ActionLink>
+          <Button role="menuitem" variant="quiet" @click="logout">退出登录</Button>
+          <Alert v-if="accountError" tone="danger">{{ accountError }}</Alert>
+        </Box>
+      </Box>
 
       <Button
         variant="icon"
@@ -95,10 +136,11 @@ async function logout(){try{await productAPI('/api/auth/logout',{method:'POST',b
 </template>
 
 <style scoped>
-.panel-link{white-space:nowrap;font-size:12px;color:var(--color-accent)}
-.cloud-badge,.sync-label{white-space:nowrap;font-size:11px;color:var(--color-muted)}
+.panel-link{flex-shrink:0;white-space:nowrap}
+.cloud-badge,.sync-label{white-space:nowrap}
 .online-peers{display:flex;gap:3px}.peer-avatar{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--color-selected);color:var(--color-text)}
-.account-menu{position:relative;font-size:12px}.account-content{position:absolute;right:0;top:32px;z-index:30;display:grid;gap:12px;min-width:200px;padding:16px;border:1px solid var(--color-border);background:var(--color-panel);box-shadow:0 8px 24px #0002}
+.account-menu{position:relative}.account-content{position:absolute;right:0;top:100%;z-index:30;display:grid;gap:4px;min-width:200px;padding:8px;border:1px solid var(--fastui-border);border-radius:var(--fastui-radius-panel);background:var(--fastui-surface);box-shadow:var(--fastui-shadow-overlay)}
+.account-identity{display:grid;padding:7px 9px;overflow-wrap:anywhere}.account-content > :is(a,button){justify-content:flex-start}
 @media(max-width:1400px){.command-trigger{display:none!important}.cloud-badge{display:none}}
 @media(max-width:1100px){.online-peers,.sync-label,.brand-block,.deck-actions{display:none!important}.header-actions{margin-left:auto}}
 @media(max-width:600px){.app-header{overflow:visible}.header-actions{gap:2px!important}.header-actions>button{padding-inline:4px}.panel-link{font-size:11px}}

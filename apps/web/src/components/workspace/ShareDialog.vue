@@ -1,16 +1,22 @@
 <script setup lang="ts">
 import {
+  Alert,
+  Badge,
   Box,
   Button,
   Field,
   Form,
+  Footer,
+  Header,
   Heading,
   Modal,
+  ModalBody,
   Select,
   Text,
   TextField,
 } from '@fastrd/ui-vue'
 import { onMounted, ref } from 'vue'
+import { Icon } from '../ui/index.js'
 import { jsonRequest, productAPI } from '../../product/api'
 import type { Share } from '../../product/api'
 import '../../product/collaboration.css'
@@ -31,6 +37,7 @@ async function load() {
   }
 }
 async function create() {
+  if (busy.value) return
   busy.value = true
   error.value = ''
   try {
@@ -74,81 +81,31 @@ async function copy() {
 }
 onMounted(load)
 </script>
+
 <template>
-  <Modal open label="分享项目" @close="emit('close')"
-  >
-    <Form class="collab-dialog" @submit.prevent="create"
-    >
-      <Heading as="h2">分享项目</Heading
-      ><Text>持有链接的访客可查看项目文件，请确认文件适合公开分享。</Text
-      ><Field>标签<TextField v-model="label" maxlength="200" /></Field
-      ><Field
-      >
-        权限<Select
-          :value="permission"
-          :options="[
-            { value: 'read', label: '只读' },
-            { value: 'comment', label: '查看并评论' },
-          ]"
-          @change="permission = $event" />
-      </Field
-      ><Field
-      >
-        有效期<Select
-          :value="days"
-          :options="[
-            { value: '7', label: '7 天' },
-            { value: '30', label: '30 天' },
-            { value: '0', label: '长期有效' },
-          ]"
-          @change="days = $event" />
-      </Field
-      ><Text v-if="error" role="alert">{{ error }}</Text
-      ><Box v-if="link"
-      >
-        <TextField :model-value="link" readonly aria-label="分享链接" /><Button
-          variant="secondary"
-          @click="copy"
-        >
-          复制链接
-        </Button
-        >
-      </Box
-      ><Box v-for="share in shares" :key="share.id" class="collab-row"
-      >
-        <Text
-        >
-          {{ share.label || '分享链接' }} ·
-          {{ share.permission === 'comment' ? '可评论' : '只读' }} ·
-          {{
-            share.revokedAt
-              ? '已撤销'
-              : share.expiresAt
-                ? new Date(share.expiresAt).toLocaleDateString()
-                : '长期有效'
-          }}
-        </Text
-        ><Button
-          v-if="!share.revokedAt"
-          variant="quiet"
-          @click="revoke(share.id)"
-        >
-          撤销
-        </Button
-        >
-      </Box
-      ><Box class="collab-actions"
-      >
-        <Button variant="quiet" @click="emit('close')">关闭</Button
-        ><Button type="submit" variant="primary" :disabled="busy"
-        >
-          创建分享链接
-        </Button
-        >
-      </Box
-      >
-    </Form
-    >
-  </Modal
-  >
+  <Modal open label="分享项目" @close="emit('close')">
+    <Form @submit.prevent="create">
+      <Header><Heading as="h2">分享项目</Heading><Button variant="icon" aria-label="关闭" @click="emit('close')"><Icon name="close" /></Button></Header>
+      <ModalBody class="collab-form">
+        <Alert tone="info">持有链接的访客可查看项目文件。</Alert>
+        <Field>标签<TextField v-model="label" maxlength="200" /></Field>
+        <Field>权限<Select :value="permission" :options="[{ value: 'read', label: '只读' }, { value: 'comment', label: '查看并评论' }]" @change="permission = $event" /></Field>
+        <Field>有效期<Select :value="days" :options="[{ value: '7', label: '7 天' }, { value: '30', label: '30 天' }, { value: '0', label: '长期有效' }]" @change="days = $event" /></Field>
+        <Alert v-if="error" tone="danger">{{ error }}</Alert>
+        <Box v-if="link" class="collab-actions">
+          <TextField :model-value="link" readonly aria-label="分享链接" />
+          <Button variant="secondary" @click="copy">复制链接</Button>
+        </Box>
+        <Box v-for="share in shares" :key="share.id" class="collab-row">
+          <Box><Text>{{ share.label || '分享链接' }}</Text> <Badge>{{ share.permission === 'comment' ? '可评论' : '只读' }}</Badge></Box>
+          <Badge :tone="share.revokedAt ? 'warning' : 'info'">{{ share.revokedAt ? '已撤销' : share.expiresAt ? new Date(share.expiresAt).toLocaleDateString() : '长期有效' }}</Badge>
+          <Button v-if="!share.revokedAt" variant="quiet" @click="revoke(share.id)">撤销</Button>
+        </Box>
+      </ModalBody>
+      <Footer>
+        <Button variant="quiet" @click="emit('close')">完成</Button>
+        <Button type="submit" variant="primary" :disabled="busy">创建分享链接</Button>
+      </Footer>
+    </Form>
+  </Modal>
 </template>

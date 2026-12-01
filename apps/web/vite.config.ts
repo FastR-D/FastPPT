@@ -4,6 +4,12 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [vue(), UnoCSS()],
+  resolve: {
+    alias: [
+      { find: /^react$/, replacement: '@assistant-ui/tap/standalone-shim' },
+      { find: /^react\/compiler-runtime$/, replacement: '@assistant-ui/tap/standalone-shim/compiler-runtime' },
+    ],
+  },
   optimizeDeps: {
     // Load the editor's optional dark theme before the first editor visit,
     // so dependency discovery cannot reload a workspace with an unsaved draft.

@@ -1,39 +1,15 @@
 <script setup lang="ts">
-import { Box, Button, RichText } from '@fastrd/ui-vue'
-import { computed, shallowRef } from 'vue'
+import { RichText } from '@fastrd/ui-vue'
+import { computed } from 'vue'
 import { renderMessageMarkdown } from '../../workspace/message-markdown.js'
 const props = defineProps<{ content: string }>()
 const rendered = computed(() => renderMessageMarkdown(props.content))
-const copyStatus = shallowRef('')
-async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(props.content)
-    copyStatus.value = '已复制'
-  } catch {
-    copyStatus.value = '复制失败，请手动选择文字'
-  }
-}
 </script>
 <template>
-  <Box class="message-body">
-    <!-- Only markdown-it output with html:false, validated links and disabled images. -->
-    <RichText class="message-markdown" :html="rendered" />
-    <Button
-      variant="quiet"
-      class="copy-message"
-      type="button"
-      aria-label="复制消息"
-      @click="copy"
-    >
-      {{ copyStatus || '复制' }}
-    </Button
-    >
-  </Box>
+  <!-- This renderer receives only markdown-it output with raw HTML disabled. -->
+  <RichText class="message-markdown" :html="rendered" />
 </template>
 <style scoped>
-.message-body {
-  min-width: 0;
-}
 .message-markdown {
   line-height: 1.75;
   overflow-wrap: anywhere;
@@ -115,8 +91,5 @@ async function copy(): Promise<void> {
   border: 0;
   border-top: 1px solid var(--color-border);
   margin: 18px 0;
-}
-.copy-message {
-  margin-top: 9px;
 }
 </style>

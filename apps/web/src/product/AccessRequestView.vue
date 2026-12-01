@@ -1,16 +1,7 @@
 <script setup lang="ts">
-import {
-  Box,
-  Button,
-  Field,
-  Form,
-  Heading,
-  Link,
-  Main,
-  Select,
-  Text,
-  TextArea,
-} from '@fastrd/ui-vue'
+import { Alert, Card, CardBody, CardFooter, CardHeader, EmptyState, Field, Form, Heading, Main, Select, TextArea, Button, Skeleton, Text } from '@fastrd/ui-vue'
+import ActionLink from '../components/ui/ActionLink.vue'
+import './portal.css'
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { productAPI, jsonRequest, projectRoles } from './api'
@@ -24,6 +15,7 @@ const route = useRoute(),
   error = ref(''),
   sent = ref(false),
   busy = ref(false),
+  loading = ref(true),
   needsLogin = ref(false)
 const loginURL =
   '/api/auth/fastcas/login?returnTo=' +
@@ -33,6 +25,7 @@ onMounted(async () => {
     await productAPI('/api/session')
   } catch {
     needsLogin.value = true
+    loading.value = false
     return
   }
   try {
@@ -43,6 +36,8 @@ onMounted(async () => {
       location.replace(`/workspace?project=${encodeURIComponent(id)}`)
   } catch (e) {
     error.value = (e as Error).message
+  } finally {
+    loading.value = false
   }
 })
 async function submit() {
@@ -64,46 +59,24 @@ async function submit() {
   }
 }
 </script>
+
 <template>
-  <Main class="collab-public"
-  >
-    <Link href="/panel">返回项目面板</Link
-    ><Box class="collab-dialog"
-    >
-      <Heading as="h1">申请项目访问权限</Heading
-      ><Text v-if="error" role="alert">{{ error }}</Text
-      ><Link v-if="needsLogin" :href="loginURL">通过 FastCAS 登录后申请</Link
-      ><template v-else-if="access"
-      >
-        <Heading as="h2">{{ access.projectName }}</Heading
-        ><Text v-if="sent" role="status"
-        >
-          申请已提交，请等待项目管理员审批。
-        </Text
-        ><Form
-          v-else-if="access.canRequestAccess"
-          class="collab-form"
-          @submit.prevent="submit"
-        >
-          <Field
-          >
-            申请角色<Select
-              :value="role"
-              :options="projectRoles"
-              @change="role = $event" />
-          </Field
-          ><Field>附言<TextArea v-model="message" maxlength="4000" /></Field
-          ><Button type="submit" variant="primary" :disabled="busy"
-          >
-            提交申请
-          </Button
-          >
-        </Form
-        ><Text v-else>此项目暂不接受访问申请。</Text>
-      </template
-      >
-    </Box
-    >
-  </Main
-  >
+  <Main class="product-request-page">
+    <Card class="product-request-card">
+      <CardHeader><Heading as="h1">申请项目访问权限</Heading><Text v-if="access?.projectName">{{ access.projectName }}</Text></CardHeader>
+      <CardBody>
+        <Skeleton v-if="loading" role="status" aria-label="正在加载项目" />
+        <Alert v-if="error" tone="danger">{{ error }}</Alert>
+        <ActionLink v-if="needsLogin" variant="primary" :href="loginURL">通过 FastCAS 登录</ActionLink>
+        <Alert v-else-if="sent" tone="success" role="status">申请已提交，请等待项目管理员审批。</Alert>
+        <Form v-else-if="access?.canRequestAccess" class="product-request-form" @submit.prevent="submit">
+          <Field>申请角色<Select :value="role" :options="projectRoles" aria-label="申请角色" @change="role = $event" /></Field>
+          <Field>附言<TextArea v-model="message" maxlength="4000" rows="3" /></Field>
+          <Button type="submit" variant="primary" :disabled="busy">提交申请</Button>
+        </Form>
+        <EmptyState v-else-if="access" title="此项目暂不接受访问申请" />
+      </CardBody>
+      <CardFooter><ActionLink href="/panel" variant="quiet">返回项目面板</ActionLink></CardFooter>
+    </Card>
+  </Main>
 </template>

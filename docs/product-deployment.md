@@ -14,6 +14,8 @@
 
 AgentHost 转发每位用户的访问令牌到 FastHarness。Runtime 的 `FASTCAS_CLIENT_IDS` 必须包含本产品 client ID；配置 profile 的 `subjects` 必须包含获准用户的准确 `issuer|sub`。FastPPT 使用 workspace 环境；必须发布 fastppt@0.2.0 和主题清单中要求的准确技能版本。当前 Claude provider 不支持 workspace，因此不能配置为可用的 PPT 写入环境。项目文件上传、结果回写和冲突检查由 Go 控制。
 
+本机调试使用 `FASTPPT_HARNESS_URL=http://127.0.0.1:4780/api/harness/v1`。产品监听和公开 URL 均需使用 loopback。凭据默认从同一用户的 FastHarness 数据目录读取，必要时用 `FASTPPT_HARNESS_TOKEN_FILE` 指定。FastCAS 和 PostgreSQL 仍用于产品身份及项目数据。
+
 ## FastResearch 工作区摘要
 
 `POST /api/integrations/fastresearch/workspace` 接收 `{"subject":"<用户 CAS sub>"}`，

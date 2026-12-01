@@ -170,16 +170,8 @@ function foreground(color: string): string {
   <Panel class="palette-gallery" aria-label="配色资源库">
     <Header>
       <Box>
-        <Text class="eyebrow">COLOR PALETTES</Text>
         <Heading as="h2">画盘</Heading>
-        <Text as="p"
-        >
-          {{
-            catalogTotal.toLocaleString()
-          }}
-          组经典与设计配色，按色彩、风格和使用场景寻找。
-        </Text
-        >
+        <Text as="p">{{ catalogTotal.toLocaleString() }} 组配色</Text>
       </Box>
       <Text v-if="notice" role="status" class="notice">{{ notice }}</Text>
     </Header>
@@ -346,11 +338,6 @@ header {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 20px;
-}
-.eyebrow {
-  color: var(--color-muted);
-  font-size: 10px;
-  letter-spacing: 0.12em;
 }
 h2 {
   margin: 4px 0 8px;

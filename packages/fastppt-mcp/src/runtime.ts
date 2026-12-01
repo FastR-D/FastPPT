@@ -15,6 +15,7 @@ export async function createFastPptRuntime(options: {
   commonSkillRoot: string
   extractorPath: string
   renderRuntimePaths?: RenderRuntimePaths
+  workspaceOnly?: boolean
 }) {
   const [workspace, registry] = await Promise.all([
     WorkspaceService.create(options.workspaceRoot),
@@ -34,5 +35,5 @@ export async function createFastPptRuntime(options: {
     commonSkillRoot: options.commonSkillRoot,
     registry,
   })
-  return { service, server: createFastPptMcpServer(service), skills }
+  return { service, server: createFastPptMcpServer(service, options.workspaceOnly), skills }
 }

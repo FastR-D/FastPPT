@@ -1,24 +1,48 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { applicationClient, profileFor, snapshotWorkspace, applyWorkspaceResult } from '@fastrd/harness-client/node'
-import type { HarnessClient, WorkspaceSnapshot } from '@fastrd/harness-client'
+import { applicationClient, snapshotWorkspace, applyWorkspaceResult } from '@fastrd/harness-client/node'
+import { HarnessClient, type WorkspaceSnapshot } from '@fastrd/harness-client'
 import type { HarnessAdapter, SendMessageInput, ListSessionsInput, CreateSessionInput, ApprovalDecisionInput } from '@fastppt/harness-core'
 import type { HarnessKind, HarnessCapabilities, HarnessStatus, SessionSummary, UnifiedSession, UnifiedAgentEvent, SkillInstallStatus, ThemeSkillStatus } from '@fastppt/protocol'
 
 const projectId = (cwd: string) => createHash('sha256').update(cwd).digest('hex')
+function standaloneClient() {
+  const url = new URL(process.env.FASTPPT_HARNESS_URL ?? process.env.FASTHARNESS_URL ?? 'http://127.0.0.1:4780/api/harness/v1')
+  if (url.protocol === 'https:') {
+    return new HarnessClient({ url: url.href, token: () => {
+      const token = process.env.FASTPPT_HARNESS_ACCESS_TOKEN?.trim()
+      if (!token) throw new Error('云端 FastHarness 需要用户访问凭据')
+      return token
+    } })
+  }
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error('本机 FastHarness 必须连接 127.0.0.1')
+  return applicationClient({
+    ...process.env,
+    FASTHARNESS_URL: url.href,
+    FASTHARNESS_TOKEN: process.env.FASTPPT_HARNESS_TOKEN ?? process.env.FASTHARNESS_TOKEN,
+    FASTHARNESS_TOKEN_FILE: process.env.FASTPPT_HARNESS_TOKEN_FILE ?? process.env.FASTHARNESS_TOKEN_FILE
+      ?? (process.env.FASTHARNESS_DATA ? `${process.env.FASTHARNESS_DATA}/client-token` : undefined),
+  })
+}
+
 export class ClientHarnessAdapter implements HarnessAdapter {
   private readonly workspaces = new Map<string, string>()
   private readonly active = new Map<string, string>()
-  constructor(readonly kind: HarnessKind, private client: HarnessClient = applicationClient(), private profileId = profileFor(kind)) {}
+  constructor(
+    readonly kind: HarnessKind,
+    private client: HarnessClient = standaloneClient(),
+    private profileId = process.env[`FASTPPT_${kind.toUpperCase()}_PROFILE`]
+      ?? process.env[`FASTHARNESS_${kind.toUpperCase()}_PROFILE`] ?? `fastppt-${kind}`,
+  ) {}
   private async profile() {
-    const profile = (await this.client.profiles()).find(p => p.id === this.profileId && p.provider === this.kind && p.apps.includes('fastppt'))
+    const profile = (await this.client.profiles()).find(p => p.id === this.profileId && p.provider === this.kind && p.apps.includes('fastppt') && p.policy === 'workspace')
     if (!profile) throw new Error(`FastHarness 配置 ${this.profileId} 未授权给 FastPPT`)
     return profile
   }
   async getCapabilities(): Promise<HarnessCapabilities> {
     const p = await this.profile(), c = p.capabilities
-    return { sessionHistory: true, sessionFork: false, approvals: c.approvals, commandExecution: c.workspace, fileEdits: c.workspace, mcp: false, skillDiscovery: c.skills, perRunSkillInvocation: c.skills, skillInvocationObservation: false, imageInput: c.images, structuredEvents: true }
+    return { sessionHistory: true, sessionFork: false, approvals: c.approvals, commandExecution: c.workspace, fileEdits: c.workspace, mcp: 'mcp' in c && c.mcp === true, skillDiscovery: c.skills, perRunSkillInvocation: c.skills, skillInvocationObservation: false, imageInput: c.images, structuredEvents: true }
   }
   async getStatus(): Promise<HarnessStatus> {
     try { const p = await this.profile(); return { kind: this.kind, status: 'available', compatible: true, capabilities: await this.getCapabilities(), version: `FastHarness v1 / ${p.version}`, message: `${p.name} · ${p.model}` } }
@@ -46,8 +70,8 @@ export class ClientHarnessAdapter implements HarnessAdapter {
     return { summary: { id: session.id, harness: this.kind, title: session.title, preview: runs.at(-1)?.output.slice(0,160) ?? '', cwd: this.workspaces.get(session.id) ?? '', createdAt: session.createdAt, updatedAt: session.updatedAt, status: runs.some(r => r.status === 'running') ? 'running' : 'idle' }, messages: runs.flatMap(r => [{ id: `${r.id}-user`, role: 'user' as const, content: r.content, createdAt: r.createdAt }, { id: `${r.id}-assistant`, role: 'assistant' as const, content: r.output, createdAt: r.createdAt }]) }
   }
   async createSession(input: CreateSessionInput) {
-    const p = await this.profile(), info = await this.client.info()
-    const s = await this.client.createSession({ app: 'fastppt', projectId: projectId(input.cwd), profileId: p.id, title: input.title ?? 'FastPPT', ...(info.mode === 'local' && p.policy === 'workspace' ? { workspace: input.cwd } : {}) })
+    const p = await this.profile()
+    const s = await this.client.createSession({ app: 'fastppt', projectId: projectId(input.cwd), profileId: p.id, title: input.title ?? 'FastPPT' })
     this.workspaces.set(s.id, input.cwd); return { harness: this.kind, sessionId: s.id }
   }
   async resumeSession(input: { sessionId: string; cwd: string }) {
@@ -57,11 +81,11 @@ export class ClientHarnessAdapter implements HarnessAdapter {
   }
   async *sendMessage(input: SendMessageInput): AsyncIterable<UnifiedAgentEvent> {
     await this.resumeSession(input)
-    const profile = await this.profile(), info = await this.client.info()
+    const profile = await this.profile()
     if (input.model && input.model !== profile.model) throw new Error(`模型由 FastHarness 配置管理：${profile.model}`)
     for (const skill of input.skills ?? []) if (profile.skillVersions[skill.id] !== skill.version) throw new Error(`执行环境缺少指定版本 Skill：${skill.id}@${skill.version}`)
     let baseline: WorkspaceSnapshot | undefined
-    if (info.mode === 'cloud' && profile.policy === 'workspace') {
+    if (profile.policy === 'workspace') {
       baseline = await snapshotWorkspace(input.cwd)
       const remote = await this.client.files(input.sessionId)
       await this.client.uploadFiles(input.sessionId, { revision: remote.revision, files: baseline.files })

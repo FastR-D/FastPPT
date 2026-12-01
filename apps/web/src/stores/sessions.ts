@@ -13,6 +13,7 @@ import {
 } from '../api/autoRetry.js'
 import { useEventStream } from '../api/useEventStream.js'
 import { useGatewayClient } from '../api/useGatewayClient.js'
+import { userFacingContent } from '../workspace/message-markdown.js'
 
 import type {
   ApprovalDecision,
@@ -153,21 +154,33 @@ export const useSessionsStore = defineStore('sessions', () => {
     )
   }
 
-  function setPersistedMessages(nextMessages: readonly UnifiedMessage[]): void {
+  function setPersistedMessages(nextMessages: readonly UnifiedMessage[], settledRunId?: string, settledPromptIndex = -1): number {
     persistedMessages.value = nextMessages
     const matched = new Set<number>()
     pendingMessages.value = pendingMessages.value.filter((pending) => {
-      const match = nextMessages.findIndex(
-        (message, index) =>
-          index >= pending.historyOffset &&
-          !matched.has(index) &&
-          message.role === pending.message.role &&
-          message.content === pending.message.content,
+      const { role, content } = pending.message
+      const displayContent = role === 'user' ? userFacingContent(content) : content
+      const match = nextMessages.findIndex((message, index) =>
+        index >= pending.historyOffset &&
+        !matched.has(index) &&
+        message.role === role &&
+        (role === 'user' ? userFacingContent(message.content) : message.content) === displayContent,
       )
-      if (match < 0) return true
-      matched.add(match)
-      return false
+      if (match >= 0) {
+        matched.add(match)
+        if (role === 'user' && settledRunId && pending.runId === settledRunId) {
+          settledPromptIndex = match
+        }
+        return false
+      }
+      if (role !== 'assistant' || !settledRunId || pending.runId !== settledRunId || pending.complete || settledPromptIndex < 0) return true
+
+      // A provider can return a final reply that differs from its streamed text.
+      const nextPrompt = nextMessages.findIndex((message, index) => index > settledPromptIndex && message.role === 'user')
+      const finalReply = nextMessages.slice(settledPromptIndex + 1, nextPrompt < 0 ? undefined : nextPrompt).some(message => message.role === 'assistant')
+      return !finalReply
     })
+    return settledPromptIndex
   }
 
   const selectedHarnessStatus = computed(() =>
@@ -638,6 +651,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     if (!selectedSessionId.value) return
     const harness = selectedHarness.value
     const sessionId = selectedSessionId.value
+    let settledPromptIndex = -1
     for (const delay of [0, 150, 500, 1_000]) {
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
       if (
@@ -647,7 +661,8 @@ export const useSessionsStore = defineStore('sessions', () => {
         return
       try {
         const session = await client.getSession(harness, sessionId)
-        setPersistedMessages(session.messages)
+        if (sessionId !== selectedSessionId.value || harness !== selectedHarness.value) return
+        settledPromptIndex = setPersistedMessages(session.messages, runId, settledPromptIndex)
         if (
           !runId ||
           !pendingMessages.value.some((entry) => entry.runId === runId)

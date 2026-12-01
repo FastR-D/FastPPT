@@ -14,7 +14,7 @@ import (
 
 func TestRecoverCompletedCloudTurn(t *testing.T) {
 	t.Setenv("FASTPPT_DATA_DIR", t.TempDir())
-	harness := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	harness := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer alice" {
 			t.Error("recovery did not retain the user's identity")
 			w.WriteHeader(401)
@@ -33,6 +33,7 @@ func TestRecoverCompletedCloudTurn(t *testing.T) {
 	defer harness.Close()
 	t.Setenv("FASTPPT_HARNESS_URL", harness.URL)
 	a, _ := fixture(t)
+	a.harnessHTTP.Transport = harness.Client().Transport
 	w := call(t, a, "alice", "POST", "/api/projects", `{"name":"Recovery"}`, a.Public)
 	var p Project
 	if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &p) != nil {

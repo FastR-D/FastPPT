@@ -3,13 +3,62 @@ package product
 import (
 	"bytes"
 	"encoding/json"
-	"golang.org/x/oauth2"
+	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
-	"time"
+
+	"golang.org/x/oauth2"
 )
+
+const localHarnessEndpoint = "http://127.0.0.1:4780/api/harness/v1"
+
+var errLocalHarnessCredential = errors.New("本机 FastHarness 凭据不可用，请先启动桥接或检查凭据文件")
+
+func harnessEndpoint(public *url.URL, listen string) (*url.URL, error) {
+	target, err := url.Parse(env("FASTPPT_HARNESS_URL", env("FASTHARNESS_URL", localHarnessEndpoint)))
+	if err != nil || target.Host == "" || target.User != nil || target.RawQuery != "" || target.Fragment != "" || !secureURL(target) {
+		return nil, errors.New("invalid Harness URL")
+	}
+	if target.Scheme == "http" {
+		listenHost, _, _ := net.SplitHostPort(listen)
+		loopback := func(host string) bool {
+			return host == "localhost" || net.ParseIP(host).IsLoopback()
+		}
+		if target.Hostname() != "127.0.0.1" || !loopback(public.Hostname()) || !loopback(listenHost) {
+			return nil, errors.New("local FastHarness requires a loopback product listener and public URL, and a 127.0.0.1 Harness endpoint")
+		}
+	}
+	return target, nil
+}
+
+func localHarnessCredential() (string, error) {
+	if token := strings.TrimSpace(env("FASTPPT_HARNESS_TOKEN", os.Getenv("FASTHARNESS_TOKEN"))); token != "" {
+		return token, nil
+	}
+	path := env("FASTPPT_HARNESS_TOKEN_FILE", os.Getenv("FASTHARNESS_TOKEN_FILE"))
+	if path == "" {
+		data := os.Getenv("FASTHARNESS_DATA")
+		if data == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", errLocalHarnessCredential
+			}
+			data = filepath.Join(home, ".fastharness")
+		}
+		path = filepath.Join(data, "client-token")
+	}
+	data, err := os.ReadFile(path)
+	token := strings.TrimSpace(string(data))
+	if err != nil || token == "" {
+		return "", errLocalHarnessCredential
+	}
+	return token, nil
+}
 
 func (a *App) upstream(r *http.Request, token *oauth2.Token, path string, payload []byte) (*http.Response, error) {
 	target := *a.harness
@@ -19,14 +68,30 @@ func (a *App) upstream(r *http.Request, token *oauth2.Token, path string, payloa
 	if err != nil {
 		return nil, err
 	}
-	bearer := token.AccessToken
-	if a.harness.Scheme == "http" && os.Getenv("FASTPPT_HARNESS_TOKEN") != "" {
-		bearer = os.Getenv("FASTPPT_HARNESS_TOKEN")
+	var bearer string
+	if a.harness.Scheme == "http" {
+		bearer, err = localHarnessCredential()
+		if err != nil {
+			return nil, err
+		}
+	} else if token != nil {
+		bearer = token.AccessToken
+	}
+	if bearer == "" {
+		return nil, errors.New("缺少 FastHarness 访问凭据")
 	}
 	req.Header.Set("Authorization", "Bearer "+bearer)
 	req.Header.Set("Content-Type", "application/json")
-	return (&http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	return a.harnessHTTP.Do(req)
 }
+func harnessUpstreamError(w http.ResponseWriter, err error) {
+	if errors.Is(err, errLocalHarnessCredential) {
+		problem(w, 503, err.Error())
+		return
+	}
+	problem(w, 502, "FastHarness 不可用")
+}
+
 func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Project, token *oauth2.Token, path string) {
 	if p.Archived {
 		problem(w, 409, "已归档项目不能调用 Harness")
@@ -65,7 +130,7 @@ func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Pro
 			}
 			resp, e := a.upstream(r, token, "sessions/"+id, nil)
 			if e != nil {
-				problem(w, 502, "Harness 不可用")
+				harnessUpstreamError(w, e)
 				return
 			}
 			b, e := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -110,7 +175,7 @@ func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Pro
 			probe.URL.RawQuery = ""
 			resp, err := a.upstream(probe, token, "profiles", nil)
 			if err != nil {
-				problem(w, 502, "Harness 不可用")
+				harnessUpstreamError(w, err)
 				return
 			}
 			var profiles []struct {
@@ -141,7 +206,7 @@ func (a *App) proxyHarness(w http.ResponseWriter, r *http.Request, u User, p Pro
 	}
 	resp, err := a.upstream(r, token, path, payload)
 	if err != nil {
-		problem(w, 502, "Harness 不可用，未切换执行环境")
+		harnessUpstreamError(w, err)
 		return
 	}
 	defer resp.Body.Close()

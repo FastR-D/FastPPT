@@ -183,8 +183,7 @@ function page(delta: number) {
     >
       <Box
       >
-        <Text as="small">CREATIVE MOTION</Text
-        ><Heading as="h2">用动效构思创意表达</Heading
+        <Heading as="h2">动画资源库</Heading
         ><Text as="p"
         >
           寻找文字、图片、遮罩和组合效果，再应用到当前页对象。

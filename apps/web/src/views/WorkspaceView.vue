@@ -402,6 +402,11 @@ async function submitPageEdit(input: PageEditRequest): Promise<void> {
   await sendMessage()
 }
 
+function sendAssistantMessage(text: string): void {
+  sessionsStore.draft = text
+  void sendMessage()
+}
+
 async function sendMessage(): Promise<void> {
   if (sendDisabledReason.value) {
     sessionsStore.error = `发送已禁用：${sendDisabledReason.value}`
@@ -666,7 +671,7 @@ async function createConfiguredSession(input: {
         @attach="sessionsStore.addAttachment"
         @remove-attachment="sessionsStore.removeAttachment"
         @create-session="newSessionOpen = collaboration.canUseHarness"
-        @send="sendMessage"
+        @send="sendAssistantMessage"
         @cancel="sessionsStore.cancel"
         @resolve-approval="
           sessionsStore.resolveApproval($event.approvalId, $event.decision)
@@ -757,10 +762,11 @@ async function createConfiguredSession(input: {
     />
     <Footer class="workspace-status" aria-label="工作区状态">
       <Button
+        v-if="!workspaceStore.workspace"
         variant="quiet"
         class="connection-status"
         type="button"
-        :title="workspaceStore.error ?? workspaceStore.workspace?.root"
+        :title="workspaceStore.error"
         @click="workspaceStore.load()"
       >
         <Text
@@ -769,11 +775,7 @@ async function createConfiguredSession(input: {
           aria-hidden="true"
         ></Text
         >{{
-          workspaceStore.workspace
-            ? '云端已连接'
-            : workspaceStore.loading
-              ? '正在连接…'
-              : '重新连接'
+          workspaceStore.loading ? '正在连接…' : '重新连接'
         }}
       </Button>
       <Text
@@ -788,17 +790,12 @@ async function createConfiguredSession(input: {
             workspaceLabel
         }}
       </Text>
-      <Text v-if="filesStore.saving">保存中…</Text
-      ><Text v-else-if="filesStore.dirty">有未保存的更改</Text>
       <Text class="status-spacer"></Text>
       <ManagedStatusBadge
         :skill-statuses="sessionsStore.selectedSkillStatuses"
         :mcp-status="sessionsStore.selectedMcpStatus"
         :harness-label="harnessLabel"
       />
-      <Text v-if="selectedDeckPageCount" class="status-pages">
-        第 {{ selectedPage }} / {{ selectedDeckPageCount }} 页
-      </Text>
     </Footer>
     <PageEditDialog
       v-if="pageEditOpen"
@@ -1050,9 +1047,6 @@ async function createConfiguredSession(input: {
     grid-row: 5;
     padding: 0 8px;
     gap: 8px;
-  }
-  .status-pages {
-    display: none;
   }
 }
 </style>

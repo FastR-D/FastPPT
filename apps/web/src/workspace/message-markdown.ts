@@ -11,5 +11,6 @@ markdown.renderer.rules.link_open = (tokens, index, options, env, self) => {
 }
 export function renderMessageMarkdown(content: string): string { return markdown.render(content) }
 export function userFacingContent(content: string): string {
-  return content.replace(/^\s*(?:<fastppt-(resource-guidance|theme-custom-guidance|animation-guidance|palette-guidance|session-brief|target-page)>[\s\S]*?<\/fastppt-\1>\s*)+/, '')
+  // Older providers persisted the animation guidance without its wrapper.
+  return content.replace(/^\s*(?:(?:<fastppt-(resource-guidance|theme-custom-guidance|animation-guidance|palette-guidance|session-brief|target-page)>[\s\S]*?<\/fastppt-\1>|Search animations for creative visual effects, not whole-slide layouts\.[\s\S]*?(?=\s*<fastppt-palette-guidance>))\s*)+/, '')
 }

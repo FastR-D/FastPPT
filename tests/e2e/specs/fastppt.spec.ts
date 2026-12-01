@@ -26,7 +26,8 @@ test('runs the complete local workspace, Harness, editor, preview and export flo
       wakeLockFailures.push(error.message)
   })
   await page.goto('/')
-  await expect(page.getByText('fastppt-e2e-workspace').first()).toBeVisible()
+  await expect(page.getByText('Browser fixture', { exact: true })).toBeVisible()
+  await page.getByLabel('Preview deck').selectOption({ label: 'slides' })
   await expect(page.getByTitle('Slidev preview')).toBeVisible()
   await expect(page.locator('.slide-placeholder')).toHaveCount(0)
   const previewFrame = page.getByTitle('Slidev preview').contentFrame()
@@ -446,9 +447,9 @@ test('runs the complete local workspace, Harness, editor, preview and export flo
 test('resumes creation decisions and carries the final delivery step into a real session', async ({ page }) => {
   page.setDefaultTimeout(15_000)
   await page.goto('/')
-  await expect(page.getByText('fastppt-e2e-workspace').first()).toBeVisible()
+  await expect(page.getByText('Browser fixture', { exact: true })).toBeVisible()
   const openWizard = async () => {
-    await expect(page.getByText('fastppt-e2e-workspace').first()).toBeVisible()
+    await expect(page.getByText('Browser fixture', { exact: true })).toBeVisible()
     await page.keyboard.press('Control+Shift+P')
     await page.getByRole('dialog', { name: '命令面板' }).getByRole('button', { name: '新建演示文稿' }).click()
   }
@@ -480,7 +481,7 @@ test('resumes creation decisions and carries the final delivery step into a real
   const dialog = page.getByRole('dialog', { name: '新建演示文稿会话' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: /Landing/ }).click()
-  const creation = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/sessions')
+  const creation = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/api/v1/sessions'))
   await dialog.getByRole('button', { name: '创建会话', exact: true }).click()
   const payload = (await creation).postDataJSON() as { profile: { creationDecisions: Array<{ stepId: string; selected: string; locked: boolean }>; deliveryOptions: unknown } }
   expect(payload.profile.creationDecisions.find(d => d.stepId === 'task')?.locked).toBe(true)

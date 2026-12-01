@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import {
+  Alert,
+  Badge,
   Box,
   Button,
+  EmptyState,
   Field,
   Form,
   Heading,
   Modal,
-  Nav,
+  SegmentedControl,
   Select,
   Text,
   TextArea,
@@ -36,6 +39,13 @@ const store = useCollaborationStore(),
   inviteOpen = ref(false),
   shareOpen = ref(false),
   newLink = ref('')
+const tabs = [
+  { value: 'discussion', label: '讨论' },
+  { value: 'external', label: '外部反馈' },
+  { value: 'members', label: '成员' },
+  { value: 'history', label: '历史' },
+]
+const invitationStatus: Record<string, string> = { pending: '待接受', expired: '已过期', accepted: '已接受', revoked: '已撤销' }
 const threads = computed(() =>
   store.comments.filter(
     (t) =>
@@ -105,31 +115,8 @@ async function revoke(id: string) {
 </script>
 <template>
   <Box class="collab-panel">
-    <Heading as="h2">团队协作</Heading
-    ><Text v-if="store.error" role="alert" class="collab-error">
-      {{
-        store.error
-      }}
-    </Text
-    ><Nav class="collab-tabs" aria-label="协作面板"
-    >
-      <Button
-        v-for="item in [
-          { id: 'discussion', label: '讨论' },
-          { id: 'external', label: '外部反馈' },
-          { id: 'members', label: '成员' },
-          { id: 'history', label: '历史' },
-        ]"
-        :key="item.id"
-        variant="secondary"
-        :aria-pressed="tab === item.id"
-        @click="tab = item.id"
-      >
-        {{ item.label }}
-      </Button
-      >
-    </Nav
-    >
+    <Alert v-if="store.error" tone="danger" class="collab-error">{{ store.error }}</Alert>
+    <SegmentedControl label="协作面板" :options="tabs" :value="tab" @change="tab = $event" />
     <template v-if="tab === 'discussion' || tab === 'external'">
       <Select
         :value="filter"
@@ -156,7 +143,7 @@ async function revoke(id: string) {
             ]"
             @change="target = $event" />
         </Field
-        ><Text class="collab-muted">
+        ><Text v-if="target !== 'project'" class="collab-muted">
           {{
             store.activeFile || '尚未选择文件'
           }}
@@ -196,9 +183,9 @@ async function revoke(id: string) {
                 ? `第 ${thread.targetRef.slideIndex} 页`
                 : ''
             }}
-            · {{ thread.status === 'open' ? '未解决' : '已解决' }}
           </Text
-          ><Button
+          ><Badge :tone="thread.status === 'open' ? 'info' : 'success'">{{ thread.status === 'open' ? '未解决' : '已解决' }}</Badge>
+          <Button
             v-if="store.access?.canComment"
             variant="quiet"
             :disabled="store.busy"
@@ -237,7 +224,7 @@ async function revoke(id: string) {
         </Form
         >
       </Box
-      ><Text v-if="!threads.length" as="p" class="collab-muted">暂无讨论</Text>
+      ><EmptyState v-if="!threads.length" :title="tab === 'external' ? '暂无外部反馈' : '暂无讨论'" />
     </template>
     <template v-else-if="tab === 'members'"
     >
@@ -288,7 +275,7 @@ async function revoke(id: string) {
                 role: $event,
               })
             "
-          /><Text v-else>{{ roleLabel(member.role) }}</Text
+          /><Badge v-else>{{ roleLabel(member.role) }}</Badge
           ><Button
             v-if="
               store.access?.canInvite &&
@@ -368,9 +355,9 @@ async function revoke(id: string) {
           <Text
           >
             {{ invitation.email || '链接邀请' }} ·
-            {{ roleLabel(invitation.role) }} · {{ invitation.status }}
+            {{ roleLabel(invitation.role) }}
           </Text
-          ><Box
+          ><Badge :tone="invitation.status === 'accepted' ? 'success' : 'info'">{{ invitationStatus[invitation.status] ?? invitation.status }}</Badge><Box
             v-if="['pending', 'expired'].includes(invitation.status)"
             class="collab-actions"
           >
@@ -444,7 +431,7 @@ async function revoke(id: string) {
         </Button
         >
       </Box
-      ><Text v-if="!store.checkpoints.length" as="p">暂无快照</Text>
+      ><EmptyState v-if="!store.checkpoints.length" title="暂无快照" />
     </template
     >
     <Modal :open="Boolean(restore)" label="恢复云端快照" @close="restore = ''"

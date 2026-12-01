@@ -875,23 +875,38 @@ export class FastPptMcpService {
   }
 }
 
-export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
+const workspaceTools = new Set([
+  'get_workspace', 'list_themes', 'get_theme_manifest', 'get_theme_rules', 'get_theme_skill',
+  'read_slides', 'write_slides', 'format_slides', 'validate_slides', 'list_assets', 'inspect_svg_asset',
+  'list_icon_collections', 'search_icons', 'search_theme_custom', 'read_theme_custom',
+  'search_resources', 'read_resource', 'search_animations', 'read_animation', 'search_palettes', 'read_palette',
+])
+const workspaceMutations = new Set(['write_slides', 'format_slides'])
+
+export function createFastPptMcpServer(service: FastPptMcpService, workspaceOnly = false): McpServer {
   const server = new McpServer({ name: 'fastppt-mcp', version: '0.1.0' })
-  server.registerTool('create_theme', {
+  const registerTool: McpServer['registerTool'] = (name, config, callback) => {
+    const tool = server.registerTool(name, workspaceOnly && workspaceTools.has(name)
+      ? { ...config, annotations: { ...config.annotations, readOnlyHint: !workspaceMutations.has(name) } }
+      : config, callback)
+    if (workspaceOnly && !workspaceTools.has(name)) tool.disable()
+    return tool
+  }
+  registerTool('create_theme', {
     description: 'Create a new Slidev theme from a complete design contract without a source PPTX. Existing themes are never overwritten.',
     inputSchema: { themeId: z.string().regex(THEME_ID), displayName: z.string().trim().min(1).max(120), design: ThemeDesignSpecSchema },
   }, async ({ themeId, displayName, design }) => result(await service.createTheme(themeId, displayName, design)))
-  server.registerTool(
+  registerTool(
     'get_workspace',
     { description: 'Get the fixed FastPPT workspace.' },
     () => result(service.getWorkspace()),
   )
-  server.registerTool(
+  registerTool(
     'list_themes',
     { description: 'List registered themes and Skills.' },
     () => result(service.listThemes()),
   )
-  server.registerTool(
+  registerTool(
     'get_theme_manifest',
     {
       description: 'Read one registered theme manifest.',
@@ -899,7 +914,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     ({ themeId }) => result(service.getThemeManifest(themeId)),
   )
-  server.registerTool(
+  registerTool(
     'get_theme_rules',
     {
       description: 'Read human guidance, machine rules, their digest and evidence requirements for one registered theme. Absence or an empty rule set is not a compliance result.',
@@ -907,7 +922,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ themeId }) => result(await service.getThemeRules(themeId)),
   )
-  server.registerTool(
+  registerTool(
     'get_theme_skill',
     {
       description: 'Read registered Skill identity and managed install status.',
@@ -916,7 +931,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ themeId, harness }) =>
       result(await service.getThemeSkill(themeId, harness)),
   )
-  server.registerTool(
+  registerTool(
     'import_theme_from_pptx',
     {
       description:
@@ -934,7 +949,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ filePath, themeName }) =>
       result(await service.importThemeFromPptx(filePath, themeName)),
   )
-  server.registerTool(
+  registerTool(
     'design_theme_layouts',
     {
       description:
@@ -987,7 +1002,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
         ),
       ),
   )
-  server.registerTool(
+  registerTool(
     'design_theme_system',
     {
       description:
@@ -1004,7 +1019,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ themeId, design }) =>
       result(await service.designThemeSystem(themeId, design)),
   )
-  server.registerTool(
+  registerTool(
     'create_theme_design_samples',
     {
       description:
@@ -1018,7 +1033,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ themeId }) =>
       result(await service.createThemeDesignSamples(themeId)),
   )
-  server.registerTool(
+  registerTool(
     'review_theme_design_samples',
     {
       description:
@@ -1034,7 +1049,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ themeId }) =>
       result(await service.reviewThemeDesignSamples(themeId)),
   )
-  server.registerTool(
+  registerTool(
     'read_slides',
     {
       description: 'Read a workspace Slidev deck.',
@@ -1042,7 +1057,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ path }) => result(await service.readSlides(path)),
   )
-  server.registerTool(
+  registerTool(
     'write_slides',
     {
       description: 'Atomically write a workspace Slidev deck.',
@@ -1050,7 +1065,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async (input) => result(await service.writeSlides(input)),
   )
-  server.registerTool(
+  registerTool(
     'format_slides',
     {
       description: 'Format or dry-run a Slidev deck.',
@@ -1059,7 +1074,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ path, dryRun }) =>
       result(await service.formatSlides(path, dryRun)),
   )
-  server.registerTool(
+  registerTool(
     'validate_slides',
     {
       description: 'Validate theme, layouts and assets.',
@@ -1067,12 +1082,12 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ path }) => result(await service.validateSlides(path)),
   )
-  server.registerTool(
+  registerTool(
     'list_assets',
     { description: 'List image assets in the workspace.' },
     async () => result(await service.listAssets()),
   )
-  server.registerTool(
+  registerTool(
     'inspect_svg_asset',
     {
       description:
@@ -1081,7 +1096,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ path }) => result(await service.inspectSvgAsset(path)),
   )
-  server.registerTool(
+  registerTool(
     'create_image_run',
     {
       description:
@@ -1090,7 +1105,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async (input) => result(await service.createImageRun(input)),
   )
-  server.registerTool(
+  registerTool(
     'list_image_runs',
     {
       description: 'List persistent image-production runs for a deck.',
@@ -1098,7 +1113,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ path }) => result(await service.listImageRuns(path)),
   )
-  server.registerTool(
+  registerTool(
     'list_image_assets',
     {
       description:
@@ -1107,7 +1122,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ path }) => result(await service.listImageAssets(path)),
   )
-  server.registerTool(
+  registerTool(
     'import_generated_image',
     {
       description:
@@ -1124,7 +1139,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
         ),
       ),
   )
-  server.registerTool(
+  registerTool(
     'import_remote_image',
     {
       description:
@@ -1143,7 +1158,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
         ),
       ),
   )
-  server.registerTool(
+  registerTool(
     'decide_image_candidate',
     {
       description:
@@ -1152,7 +1167,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async (input) => result(await service.decideImageCandidate(input)),
   )
-  server.registerTool(
+  registerTool(
     'inspect_slide',
     {
       description: 'Inspect one slide structurally.',
@@ -1160,7 +1175,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ path, slide }) => result(await service.inspectSlide(path, slide)),
   )
-  server.registerTool(
+  registerTool(
     'inspect_overflow',
     {
       description: 'Inspect overflow evidence for one slide.',
@@ -1169,7 +1184,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ path, slide }) =>
       result(await service.inspectOverflow(path, slide)),
   )
-  server.registerTool(
+  registerTool(
     'inspect_quality',
     {
       description:
@@ -1179,7 +1194,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ path, slide }) =>
       result(await service.inspectQuality(path, slide)),
   )
-  server.registerTool(
+  registerTool(
     'get_quality_report',
     {
       description: 'Get the latest persisted quality report for a deck.',
@@ -1187,7 +1202,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ path }) => result(await service.getQualityReport(path)),
   )
-  server.registerTool(
+  registerTool(
     'get_preview_status',
     {
       description: 'Get the managed preview status for a deck.',
@@ -1195,7 +1210,7 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     },
     async ({ path }) => result(await service.getPreviewStatus(path)),
   )
-  server.registerTool(
+  registerTool(
     'export_editable_pptx',
     {
       description: 'Request editable PPTX export.',
@@ -1204,14 +1219,14 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     async ({ path, outputName }) =>
       result(await service.exportEditablePptx(path, outputName)),
   )
-  server.registerTool(
+  registerTool(
     'list_icon_collections',
     {
       description: 'List installed icon collections and their icon counts.',
     },
     async () => result(await service.listIconCollections()),
   )
-  server.registerTool(
+  registerTool(
     'search_icons',
     {
       description:
@@ -1227,22 +1242,22 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
         }),
       ),
   )
-  server.registerTool('search_theme_custom', {
+  registerTool('search_theme_custom', {
     description: 'Search the confirmed theme custom/ library for recommended single-page compositions. Prefer a fitting theme-native template before generic resources. Read a candidate before migrating its Markdown/HTML/CSS.',
     inputSchema: ThemeCustomSearchSchema.extend({ themeId: z.string().regex(THEME_ID) }),
   }, async ({ themeId, ...input }) => result(await service.searchThemeCustom(themeId, input)))
-  server.registerTool('read_theme_custom', {
+  registerTool('read_theme_custom', {
     description: 'Read one recommended composition belonging to the confirmed theme, with complete Markdown and local asset paths. Migrate source and scoped CSS, replace sample content, copy assets, and keep the deck global frontmatter.',
     inputSchema: ThemeCustomReadSchema.extend({ themeId: z.string().regex(THEME_ID) }),
   }, async ({ themeId, id, maxChars }) => {
     const value = await service.readThemeCustom(themeId, id, maxChars)
     return value ? result(value) : { content: [{ type: 'text' as const, text: 'Theme custom composition not found' }], isError: true }
   })
-  server.registerTool('search_resources', {
+  registerTool('search_resources', {
     description: 'Search reusable Slidev page layouts and logic diagrams by slide purpose, relationship, density and keywords. Returns ranked summaries and conversion limitations; read candidates before composing with the active theme.',
     inputSchema: z.object({ query: z.string().max(2000).default(''), kind: z.enum(['layout', 'diagram']).optional(), density: z.enum(['airy', 'balanced', 'dense']).optional(), limit: z.number().int().min(1).max(20).default(6), offset: z.number().int().min(0).default(0) }),
   }, async (input) => result(await service.resources.search(input)))
-  server.registerTool('read_resource', {
+  registerTool('read_resource', {
     description: 'Read one Slidev composition reference, its source/licensing and reconstruction warnings. Adapt its structure to the active theme; copy local assets into the deck and preserve factual content.',
     inputSchema: z.object({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,100}$/), maxChars: z.number().int().min(4000).max(300000).default(60000) }),
   }, async ({ id, maxChars }) => {
@@ -1256,11 +1271,11 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     return result({ resource, sourcePath, compositionPath: value.compositionPath, composition: value.composition ? summarizeComposition(value.composition) : null, compositionWarning: value.compositionWarning, sourceChars: value.markdown.length, markdown: value.markdown.length <= maxChars ? value.markdown : null,
       ...(value.markdown.length > maxChars ? { notice: 'Source exceeds response budget. Read sourcePath locally or request a larger maxChars. Do not treat a partial source as a complete page.' } : {}), assets: assetPaths })
   })
-  server.registerTool('search_animations', {
+  registerTool('search_animations', {
     description: 'Find creative text/image/reveal/elastic/path/choreography effects. These are object motion references, not page layouts. Inspect candidates before binding effects to actual object anchors.',
     inputSchema: z.object({ query:z.string().max(2000).default(''),category:z.string().optional(),scope:z.enum(['object','multi-object']).optional(),offset:z.number().int().min(0).default(0),limit:z.number().int().min(1).max(20).default(6) }),
   }, async input => result(await service.animations.search(input)))
-  server.registerTool('read_animation', {
+  registerTool('read_animation', {
     description: 'Read a creative motion reference, native timing and browser limitations. Bind source targets explicitly to the destination object anchors; keep the existing theme and page. Do not insert the whole demo page unless requested.',
     inputSchema: z.object({id:z.string().regex(/^[a-f\d]{12}-\d{4}$/),maxChars:z.number().int().min(4000).max(300000).default(60000)}),
   }, async ({id,maxChars}) => {
@@ -1269,11 +1284,11 @@ export function createFastPptMcpServer(service: FastPptMcpService): McpServer {
     const sourcePath=await service.animations.filePath(value.resource.motionFile)
     return result({resource:value.resource,sourcePath,motion:JSON.stringify(value.motion).length<=maxChars?value.motion:null,notice:'Bind the selected motion targets to actual page anchors. Native timing exports via Slidewave; browser preview limits are listed in warnings.'})
   })
-  server.registerTool('search_palettes', {
+  registerTool('search_palettes', {
     description: 'Search sourced color palettes by mood, hue, design intent, source, scheme type and color count. Read candidates before assigning background/text/accent roles; preserve the confirmed theme unless recoloring is requested.',
     inputSchema: PaletteSearchSchema,
   }, async input => result(await service.palettes.search(input)))
-  server.registerTool('read_palette', {
+  registerTool('read_palette', {
     description: 'Read exact palette hex colors, provenance and design tags. Verify text/background contrast for the chosen roles.',
     inputSchema: z.object({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,100}$/) }),
   }, async ({ id }) => {

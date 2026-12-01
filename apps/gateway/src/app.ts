@@ -2233,7 +2233,7 @@ export async function createGateway(
         const eventStream = adapter.sendMessage({
           sessionId,
           cwd: workspace.root,
-          content: `${THEME_CUSTOM_AUTHORING_GUIDANCE}\n\n${RESOURCE_AUTHORING_GUIDANCE}\n\n${ANIMATION_AUTHORING_GUIDANCE}\n\n${PALETTE_AUTHORING_GUIDANCE}\n\n${sessionProfile ? sessionBrief(sessionProfile.profile) + '\n\n' : ''}${targetPageContext}${input.content}`,
+          content: `${THEME_CUSTOM_AUTHORING_GUIDANCE}\n\n${RESOURCE_AUTHORING_GUIDANCE}\n\n<fastppt-animation-guidance>\n${ANIMATION_AUTHORING_GUIDANCE}\n</fastppt-animation-guidance>\n\n${PALETTE_AUTHORING_GUIDANCE}\n\n${sessionProfile ? sessionBrief(sessionProfile.profile) + '\n\n' : ''}${targetPageContext}${input.content}`,
           attachments,
           themeId: registeredTheme.manifest.id,
           themeSkillId: registeredTheme.manifest.skill.id,

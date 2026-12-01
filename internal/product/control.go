@@ -121,7 +121,7 @@ func harnessStatus(kind string, p object, err error) object {
 		status = "unavailable"
 		message = err.Error()
 	}
-	return object{"kind": kind, "status": status, "compatible": ready, "message": message, "capabilities": object{"sessionHistory": ready, "sessionFork": false, "approvals": c["approvals"] == true, "commandExecution": c["workspace"] == true, "fileEdits": c["workspace"] == true, "mcp": false, "skillDiscovery": c["skills"] == true, "perRunSkillInvocation": c["skills"] == true, "skillInvocationObservation": false, "imageInput": c["images"] == true, "structuredEvents": true}}
+	return object{"kind": kind, "status": status, "compatible": ready, "message": message, "capabilities": object{"sessionHistory": ready, "sessionFork": false, "approvals": c["approvals"] == true, "commandExecution": c["workspace"] == true, "fileEdits": c["workspace"] == true, "mcp": c["mcp"] == true, "skillDiscovery": c["skills"] == true, "perRunSkillInvocation": c["skills"] == true, "skillInvocationObservation": false, "imageInput": c["images"] == true, "structuredEvents": true}}
 }
 func summary(s object, kind, cwd string) object {
 	return object{"id": s["id"], "harness": kind, "title": s["title"], "preview": "", "cwd": cwd, "createdAt": s["createdAt"], "updatedAt": s["updatedAt"], "status": "idle"}
