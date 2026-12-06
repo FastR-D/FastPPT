@@ -17,15 +17,15 @@
     "screenshot": "slidev export example.md --format png"
   },
   "dependencies": {
-    "@slidev/types": "^53.1.0",
+    "@slidev/types": "^53.2.1",
     "codemirror-theme-vars": "^0.1.1",
     "prism-theme-vars": "^0.2.4",
     "theme-vitesse": "^1.0.0",
     "@fastppt/fonts": "workspace:*"
   },
   "devDependencies": {
-    "@slidev/cli": "^53.1.0",
-    "@types/node": "^26.6.6"
+    "@slidev/cli": "^53.2.1",
+    "@types/node": "^26.6.11"
   },
   "//": "Learn more: https://sli.dev/themes/write-a-theme.html",
   "slidev": {

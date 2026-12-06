@@ -15,14 +15,14 @@
   "dependencies": {
     "@fastppt/protocol": "workspace:*",
     "@fastppt/slidewave": "workspace:*",
-    "playwright": "1.62.1",
-    "sharp": "0.33.5",
+    "playwright": "1.65.2",
+    "sharp": "0.35.6",
     "@fastppt/render-runtime": "workspace:*",
-    "jszip": "3.10.1"
+    "jszip": "3.10.2"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "vitest": "catalog:",
-    "esbuild": "^0.27.0"
+    "esbuild": "^0.28.2"
   }
 }

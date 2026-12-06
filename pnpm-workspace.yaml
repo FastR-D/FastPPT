@@ -6,18 +6,18 @@ packages:
 
 catalog:
   '@chenglou/pretext': ^1.0.0
-  '@slidev/cli': 53.1.0
-  '@slidev/client': 53.1.0
+  '@slidev/cli': 53.2.1
+  '@slidev/client': 53.2.1
   '@slidev/theme-default': 0.25.0
   '@slidev/types': 52.19.0
-  '@types/node': ^26.6.6
-  lucide: ^1.72.0
+  '@types/node': ^26.6.11
+  lucide: ^1.87.0
   pptxgenjs: ^4.0.1
   prismjs: ^1.30.0
   typescript: ^6.0.3
-  vite: 8.3.8
-  vitest: ^5.1.0
-  zod: ^4.0.14
+  vite: 8.4.1
+  vitest: ^5.1.2
+  zod: ^4.6.7
 overrides:
   markdown-it: ^14.3.0
 allowBuilds:

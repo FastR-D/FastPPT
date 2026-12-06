@@ -75,12 +75,12 @@
     }
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.154",
+    "@iconify-json/lucide": "^1.2.163",
     "@iconify/vue": "^5.0.5",
     "@fastppt/fonts": "workspace:*"
   },
   "optionalDependencies": {
     "yaml": "^2.9.1",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   }
 }

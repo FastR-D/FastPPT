@@ -43,11 +43,11 @@
   },
   "dependencies": {
     "@iconify/vue": "^5.0.5",
-    "@slidev/types": "^53.1.0",
+    "@slidev/types": "^53.2.1",
     "@fastppt/fonts": "workspace:*"
   },
   "devDependencies": {
-    "@slidev/cli": "^53.1.0"
+    "@slidev/cli": "^53.2.1"
   },
   "slidev": {
     "colorSchema": "light",
