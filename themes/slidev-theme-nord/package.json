@@ -19,12 +19,12 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "@slidev/types": "^53.1.0",
+    "@slidev/types": "^53.2.1",
     "@fastppt/fonts": "workspace:*"
   },
   "devDependencies": {
-    "@slidev/cli": "^53.1.0",
-    "playwright-chromium": "^1.65.0"
+    "@slidev/cli": "^53.2.1",
+    "playwright-chromium": "^1.65.2"
   },
   "//": "Learn more: https://sli.dev/guide/write-theme.html",
   "slidev": {
