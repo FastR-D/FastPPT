@@ -41,15 +41,15 @@
     "@slidev/types": "catalog:",
     "pinia": "^4.1.0",
     "@fastppt/slidewave": "workspace:*",
-    "unocss": "^66.13.0",
+    "unocss": "^66.14.0",
     "unocss-preset-palette": "^0.6.0",
     "vite": "catalog:",
-    "vue": "^3.5.45",
+    "vue": "^3.5.47",
     "@fastppt/fonts": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.4.1"
   },
   "slidev": {
     "colorSchema": "light",
