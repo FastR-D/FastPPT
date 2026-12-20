@@ -27,7 +27,7 @@
   "dependencies": {
     "@fix-webm-duration/fix": "^1.0.1",
     "@typescript/ata": "^0.9.8",
-    "ansis": "^4.5.0",
+    "ansis": "^4.6.0",
     "file-saver": "^2.0.5",
     "lz-string": "^1.5.0",
     "pptxgenjs": "catalog:",
@@ -36,15 +36,15 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.14.0",
-    "eslint-plugin-vue": "^10.12.1",
-    "globals": "^17.14.0",
-    "prettier": "^3.10.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "slidev-theme-academy": "workspace:*",
     "slidev-theme-landing": "workspace:*",
-    "turbo": "^2.11.11",
+    "turbo": "^2.11.17",
     "typescript": "catalog:",
-    "typescript-eslint": "^8.72.2",
-    "vue-eslint-parser": "^10.4.2"
+    "typescript-eslint": "^8.76.0",
+    "vue-eslint-parser": "^10.5.1"
   }
 }
