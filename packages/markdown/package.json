@@ -15,9 +15,9 @@
     "format": "prettier --write ."
   },
   "dependencies": {
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "prettier-plugin-slidev": "^1.0.5",
-    "@slidev/parser": "53.1.0"
+    "@slidev/parser": "53.5.1"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@fastppt/fonts": "workspace:*",
-    "@fontsource/libertinus-serif": "^5.0.0"
+    "@fontsource/libertinus-serif": "^5.3.1"
   },
   "repository": {
     "type": "git",

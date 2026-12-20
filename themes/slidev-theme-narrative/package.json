@@ -47,8 +47,8 @@
     }
   },
   "dependencies": {
-    "@fontsource/fira-code": "^5.3.0",
-    "@fontsource/inter": "^5.3.0",
+    "@fontsource/fira-code": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
     "@fastppt/fonts": "workspace:*"
   }
 }
