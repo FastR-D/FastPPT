@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import sharp from 'sharp'
+import sharp, { type OverlayOptions } from 'sharp'
 
 export const fileHash = (value: Buffer | string) =>
   createHash('sha256').update(value).digest('hex')
@@ -13,7 +13,7 @@ export async function imageOverview(
   const columns = Math.min(4, pages.length),
     width = 320,
     height = 218
-  const overlays: sharp.OverlayOptions[] = []
+  const overlays: OverlayOptions[] = []
   for (let index = 0; index < pages.length; index++) {
     const page = pages[index]!
     const thumbnail = await sharp(join(directory, page.file))
