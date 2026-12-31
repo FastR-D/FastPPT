@@ -53,9 +53,7 @@ export async function imageDiff(
   output: string,
 ) {
   const sourceImage = sharp(source)
-  const metadata = await sourceImage.metadata()
-  const width = metadata.width!,
-    height = metadata.height!
+  const { width, height } = await sourceImage.metadata()
   const left = await sourceImage.removeAlpha().raw().toBuffer()
   const right = await sharp(application)
     .resize(width, height, { fit: 'fill' })
