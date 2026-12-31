@@ -22,7 +22,7 @@
     "@fastppt/icons": "workspace:*",
     "@fastppt/theme-registry": "workspace:*",
     "@fastppt/workspace": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "catalog:",
     "@fastppt/slidewave": "workspace:*",
     "@fastppt/resources": "workspace:*",
